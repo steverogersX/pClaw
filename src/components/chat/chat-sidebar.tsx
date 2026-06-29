@@ -1,3 +1,4 @@
+import { Link, useLocation } from "react-router-dom";
 import {
   MoreHorizontal,
   Pencil,
@@ -33,6 +34,7 @@ import { ModeToggle } from "@/components/mode-toggle";
 import { CHAT_HISTORY } from "@/lib/chat-data";
 
 export function ChatSidebar() {
+  const { pathname } = useLocation();
   return (
     <Sidebar>
       <SidebarHeader className="gap-2">
@@ -45,9 +47,11 @@ export function ChatSidebar() {
           </span>
         </div>
 
-        <Button className="w-full justify-start gap-2">
-          <Plus className="size-4" />
-          New chat
+        <Button asChild className="w-full justify-start gap-2">
+          <Link to="/">
+            <Plus className="size-4" />
+            New chat
+          </Link>
         </Button>
 
         <div className="relative">
@@ -62,13 +66,16 @@ export function ChatSidebar() {
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {group.chats.map((chat, i) => (
+                {group.chats.map((chat) => (
                   <SidebarMenuItem key={chat.id}>
                     <SidebarMenuButton
-                      isActive={group.label === "Today" && i === 0}
+                      asChild
+                      isActive={pathname === `/c/${chat.id}`}
                       tooltip={chat.title}
                     >
-                      <span className="truncate">{chat.title}</span>
+                      <Link to={`/c/${chat.id}`}>
+                        <span className="truncate">{chat.title}</span>
+                      </Link>
                     </SidebarMenuButton>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -103,12 +110,12 @@ export function ChatSidebar() {
                   <SidebarMenuButton size="lg" className="flex-1">
                     <Avatar className="size-8">
                       <AvatarFallback className="bg-primary/15 text-xs font-semibold text-primary">
-                        RM
+                        BW
                       </AvatarFallback>
                     </Avatar>
                     <div className="grid flex-1 text-left leading-tight">
                       <span className="truncate text-sm font-medium">
-                        Roshan
+                        Bruce Wayne
                       </span>
                       <span className="truncate text-xs text-muted-foreground">
                         Local workspace
