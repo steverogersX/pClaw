@@ -128,12 +128,16 @@ export function ChatSidebar() {
                   align="start"
                   className="w-52"
                 >
-                  <DropdownMenuItem>
-                    <Settings className="size-4" /> Settings
+                  <DropdownMenuItem asChild>
+                    <Link to="/settings">
+                      <Settings className="size-4" /> Settings
+                    </Link>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem>Manage memory</DropdownMenuItem>
-                  <DropdownMenuItem>Replay onboarding</DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link to="/onboarding">Replay onboarding</Link>
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
               <ModeToggle />

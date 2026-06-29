@@ -14,12 +14,6 @@ type Banner = {
 
 const BANNERS: Banner[] = [
   {
-    id: "agent-down",
-    variant: "warning",
-    message: "Local agent isn't running — capture is paused.",
-    action: "Start agent",
-  },
-  {
     id: "update-0-2",
     variant: "info",
     message: "pClaw 0.2 is here with faster local search and memory recall.",
