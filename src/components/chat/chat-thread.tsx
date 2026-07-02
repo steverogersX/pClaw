@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { AlertTriangle, Check, Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useChatContext } from "@/components/chat/chat-provider";
 import { Markdown } from "@/components/chat/markdown";
 import type { ToolCall, UIMessage } from "@/hooks/use-chat";
@@ -51,15 +53,15 @@ function AssistantMessage({
         </div>
       )}
 
+      {message.attachments.length > 0 && (
+        <MediaGrid items={message.attachments} />
+      )}
+
       {message.text && (
         <Markdown streaming={message.streaming}>{message.text}</Markdown>
       )}
 
       {empty && message.streaming && <Thinking />}
-
-      {message.attachments.length > 0 && (
-        <MediaGrid items={message.attachments} />
-      )}
 
       {message.error && <ErrorCard error={message.error} onRetry={onRetry} />}
     </div>
@@ -95,30 +97,63 @@ function Thinking() {
 }
 
 function MediaGrid({ items }: { items: Attachment[] }) {
+  const [zoomed, setZoomed] = useState<Attachment | null>(null);
+
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-      {items.map((a, i) => {
-        const src = a.url ?? (a.data ? `data:${a.mime ?? "image/jpeg"};base64,${a.data}` : undefined);
-        if (!src) return null;
-        return (
-          <figure
-            key={i}
-            className="overflow-hidden rounded-lg border border-border bg-card"
-          >
-            {a.kind === "video" ? (
-              <video src={src} controls className="aspect-video w-full object-cover" />
-            ) : (
-              <img src={src} alt={a.caption ?? ""} className="aspect-video w-full object-cover" />
-            )}
-            {a.caption && (
-              <figcaption className="truncate px-2 py-1 text-[11px] text-muted-foreground">
-                {a.caption}
-              </figcaption>
-            )}
-          </figure>
-        );
-      })}
-    </div>
+    <>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {items.map((a, i) => {
+          const src = a.url ?? (a.data ? `data:${a.mime ?? "image/jpeg"};base64,${a.data}` : undefined);
+          if (!src) return null;
+          return (
+            <figure
+              key={i}
+              className="overflow-hidden rounded-lg border border-border bg-card"
+            >
+              {a.kind === "video" ? (
+                <video src={src} controls className="aspect-video w-full object-cover" />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setZoomed(a)}
+                  className="block w-full cursor-zoom-in"
+                  aria-label="View full size"
+                >
+                  <img
+                    src={src}
+                    alt={a.caption ?? ""}
+                    className="aspect-video w-full object-cover transition-opacity hover:opacity-90"
+                  />
+                </button>
+              )}
+              {a.caption && (
+                <figcaption className="truncate px-2 py-1 text-[11px] text-muted-foreground">
+                  {a.caption}
+                </figcaption>
+              )}
+            </figure>
+          );
+        })}
+      </div>
+
+      <Dialog open={!!zoomed} onOpenChange={(open) => !open && setZoomed(null)}>
+        <DialogContent className="max-w-4xl border-none bg-transparent p-0 shadow-none sm:max-w-4xl [&>button]:text-white [&>button]:hover:opacity-80">
+          <DialogTitle className="sr-only">
+            {zoomed?.caption ?? "Screenshot"}
+          </DialogTitle>
+          {zoomed && (
+            <img
+              src={
+                zoomed.url ??
+                `data:${zoomed.mime ?? "image/jpeg"};base64,${zoomed.data}`
+              }
+              alt={zoomed.caption ?? ""}
+              className="max-h-[85vh] w-full rounded-lg object-contain"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
