@@ -2,13 +2,17 @@ import { useNavigate } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
 import { ChatLayout } from "@/components/chat/chat-layout";
 import { ChatComposer } from "@/components/chat/chat-composer";
-import { useAgentStatus } from "@/hooks/use-agent-status";
+import { useChatContext } from "@/components/chat/chat-provider";
 import { SUGGESTIONS } from "@/lib/chat-data";
 
 export default function ChatHome() {
   const navigate = useNavigate();
-  const { running, checking, retry } = useAgentStatus();
-  const start = () => navigate("/c/new");
+  const { send, status } = useChatContext();
+
+  const start = (text: string) => {
+    send(text);
+    navigate("/c/live");
+  };
 
   return (
     <ChatLayout title={<span className="text-sm font-medium">New chat</span>}>
@@ -28,17 +32,15 @@ export default function ChatHome() {
 
           <ChatComposer
             onSend={start}
+            busy={status === "streaming"}
             className="px-0"
-            agentRunning={running}
-            checking={checking}
-            onRetry={retry}
           />
 
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
             {SUGGESTIONS.map((s) => (
               <button
                 key={s}
-                onClick={start}
+                onClick={() => start(s)}
                 className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-card/50 px-4 py-3 text-left text-sm transition-colors hover:bg-accent"
               >
                 <span className="text-foreground/90">{s}</span>

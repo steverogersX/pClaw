@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import { ok, fail } from "./schema";
@@ -12,6 +13,8 @@ const ChatRequest = z.object({
 });
 
 export const app = new Hono();
+
+app.use("*", cors());
 
 app.onError((err, c) =>
   c.json(fail(err instanceof Error ? err.message : String(err)), 500),

@@ -1,3 +1,5 @@
 Exact full-text (FTS5) search over screenpipe's local capture database. Best for precise keywords, a specific app or window, a time range, or the most recent activity (which semantic memory may not have indexed yet).
 
 Returns matching OCR / audio items with their app, timestamp, and frame_id. Use the frame_id with get_frame to show the actual screenshot.
+
+For "recent activity" questions, call this with an empty query and NO start_time — it automatically covers the last hour. Only set `start_time` (an ISO-8601 string) for older or specific time ranges; never pass an object.

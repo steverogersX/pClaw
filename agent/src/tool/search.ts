@@ -15,9 +15,15 @@ export const SearchTool = Tool.define({
     limit: z.number().int().min(1).max(100).default(20),
   }),
   async execute(args, ctx) {
+    const params: Record<string, unknown> = { ...args };
+    // An empty query over all content full-scans the DB and times out (~30s).
+    // Bound it to a recent window so it uses the timestamp index and stays fast.
+    if (!args.q && !args.start_time) {
+      params.start_time = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    }
     const url = new URL(`${Config.screenpipeUrl}/search`);
-    for (const [k, v] of Object.entries(args)) {
-      if (v !== undefined) url.searchParams.set(k, String(v));
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== "") url.searchParams.set(k, String(v));
     }
     const res = await fetch(url, {
       headers: { authorization: `Bearer ${Config.screenpipeApiKey}` },

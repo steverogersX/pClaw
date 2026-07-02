@@ -8,6 +8,7 @@ import "@fontsource-variable/jetbrains-mono";
 import "./index.css";
 import App from "./App";
 import { ThemeProvider } from "@/components/theme-provider";
+import { ChatProvider } from "@/components/chat/chat-provider";
 import { Toaster } from "@/components/ui/sonner";
 
 const queryClient = new QueryClient({
@@ -21,7 +22,9 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <ThemeProvider defaultTheme="dark">
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
-          <App />
+          <ChatProvider>
+            <App />
+          </ChatProvider>
         </BrowserRouter>
         <Toaster richColors position="bottom-right" />
       </QueryClientProvider>

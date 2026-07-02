@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   ArrowUp,
   ChevronDown,
@@ -20,27 +21,40 @@ import { cn } from "@/lib/utils";
 export function ChatComposer({
   onSend,
   className,
+  busy = false,
   agentRunning = true,
   checking = false,
   onRetry,
 }: {
-  onSend?: () => void;
+  onSend?: (text: string) => void;
   className?: string;
+  busy?: boolean;
   agentRunning?: boolean;
   checking?: boolean;
   onRetry?: () => void;
 }) {
+  const [input, setInput] = useState("");
+
+  const submit = () => {
+    const text = input.trim();
+    if (!text || busy) return;
+    onSend?.(text);
+    setInput("");
+  };
+
   return (
     <div className={cn("mx-auto w-full max-w-3xl px-4 pb-4", className)}>
       <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/15">
         <Textarea
           rows={1}
+          value={input}
+          onChange={(e) => setInput(e.currentTarget.value)}
           placeholder="Ask your memory anything…"
           className="max-h-44 min-h-11 resize-none border-0 bg-transparent px-4 py-3 text-sm shadow-none focus-visible:ring-0"
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
-              onSend?.();
+              submit();
             }
           }}
         />
@@ -78,10 +92,14 @@ export function ChatComposer({
             size="icon"
             className="size-8 rounded-lg"
             aria-label="Send"
-            onClick={onSend}
-            disabled={!agentRunning}
+            onClick={submit}
+            disabled={busy || !input.trim()}
           >
-            <ArrowUp className="size-4" />
+            {busy ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <ArrowUp className="size-4" />
+            )}
           </Button>
         </div>
 

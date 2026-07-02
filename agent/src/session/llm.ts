@@ -63,9 +63,11 @@ export async function chat(input: {
     ]),
   );
 
+  const system = `${SYSTEM}\n\nThe current time is ${new Date().toISOString()}. Only ever call the tools listed above — never invent helper tools like now() or timedelta().`;
+
   const result = streamText({
     model,
-    system: SYSTEM,
+    system,
     messages: input.messages
       .filter((m) => m.role === "user" || m.role === "assistant")
       .map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),

@@ -1,4 +1,3 @@
-import { useParams } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,21 +10,11 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { ChatLayout } from "@/components/chat/chat-layout";
 import { ChatThread } from "@/components/chat/chat-thread";
 import { ChatComposer } from "@/components/chat/chat-composer";
-import { useAgentStatus } from "@/hooks/use-agent-status";
-import { CHAT_HISTORY } from "@/lib/chat-data";
-
-function titleForId(id?: string) {
-  for (const group of CHAT_HISTORY) {
-    const match = group.chats.find((c) => c.id === id);
-    if (match) return match.title;
-  }
-  return "New chat";
-}
+import { useChatContext } from "@/components/chat/chat-provider";
 
 export default function ChatConversation() {
-  const { id } = useParams();
-  const title = titleForId(id);
-  const { running, checking, retry } = useAgentStatus();
+  const { messages, send, status } = useChatContext();
+  const title = messages.find((m) => m.role === "user")?.text ?? "New chat";
 
   return (
     <ChatLayout
@@ -48,11 +37,7 @@ export default function ChatConversation() {
       <ScrollArea className="flex-1">
         <ChatThread />
       </ScrollArea>
-      <ChatComposer
-        agentRunning={running}
-        checking={checking}
-        onRetry={retry}
-      />
+      <ChatComposer onSend={send} busy={status === "streaming"} />
     </ChatLayout>
   );
 }
