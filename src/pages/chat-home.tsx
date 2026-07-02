@@ -15,7 +15,7 @@ function greeting(hour: number) {
 
 export default function ChatHome() {
   const navigate = useNavigate();
-  const { send, status, newChat } = useChatContext();
+  const { send, stop, status, newChat } = useChatContext();
 
   // Landing on Home always starts a clean conversation.
   useEffect(() => newChat(), [newChat]);
@@ -59,6 +59,7 @@ export default function ChatHome() {
 
           <ChatComposer
             onSend={start}
+            onStop={stop}
             busy={status === "streaming"}
             className="px-0"
           />

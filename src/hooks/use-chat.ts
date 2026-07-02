@@ -1,9 +1,12 @@
 import { useCallback, useRef, useState } from "react";
 import {
+  editMessage as editMessageApi,
   getSessionMessages,
+  regenerateSession,
   streamChat,
   type AgentError,
   type Attachment,
+  type Citation,
   type StoredMessage,
   type StreamEvent,
 } from "@/lib/agent";
@@ -20,6 +23,7 @@ export interface UIMessage {
   text: string;
   tools: ToolCall[];
   attachments: Attachment[];
+  citations: Citation[];
   error?: AgentError;
   streaming: boolean;
 }
@@ -43,6 +47,8 @@ function reduce(m: UIMessage, e: StreamEvent): UIMessage {
     }
     case "attachment":
       return { ...m, attachments: [...m.attachments, e.attachment] };
+    case "citations":
+      return { ...m, citations: e.citations };
     case "error":
       return { ...m, error: e.error, streaming: false };
     case "done":
@@ -58,7 +64,8 @@ function toUIMessage(m: StoredMessage): UIMessage {
     role: m.role === "assistant" ? "assistant" : "user",
     text: m.content,
     tools: [],
-    attachments: [],
+    attachments: m.attachments ?? [],
+    citations: m.citations ?? [],
     streaming: false,
   };
 }
@@ -85,8 +92,8 @@ export function useChat() {
     const assistantId = crypto.randomUUID();
     setMessages((prev) => [
       ...prev,
-      { id: crypto.randomUUID(), role: "user", text, tools: [], attachments: [], streaming: false },
-      { id: assistantId, role: "assistant", text: "", tools: [], attachments: [], streaming: true },
+      { id: crypto.randomUUID(), role: "user", text, tools: [], attachments: [], citations: [], streaming: false },
+      { id: assistantId, role: "assistant", text: "", tools: [], attachments: [], citations: [], streaming: true },
     ]);
     setStatus("streaming");
 
@@ -171,6 +178,89 @@ export function useChat() {
     void run(lastUserRef.current, activeRef.current ?? crypto.randomUUID());
   }, [run, status]);
 
+  // Regenerate the last assistant reply in place: drop it, ask the server to
+  // re-run the model over the same history (it deletes+re-answers server-side
+  // too), and stream the new answer into a fresh placeholder. Unlike retry(),
+  // this never re-sends the user's message — only /chat does that.
+  const regenerate = useCallback(async () => {
+    const sessionID = activeRef.current;
+    if (!sessionID || status === "streaming") return;
+
+    const assistantId = crypto.randomUUID();
+    setMessages((prev) => {
+      const next = [...prev];
+      if (next.length && next[next.length - 1].role === "assistant") next.pop();
+      return [
+        ...next,
+        { id: assistantId, role: "assistant", text: "", tools: [], attachments: [], citations: [], streaming: true },
+      ];
+    });
+    setStatus("streaming");
+
+    const ac = new AbortController();
+    abortRef.current = ac;
+
+    await regenerateSession(
+      sessionID,
+      (e) => {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === assistantId ? reduce(m, e) : m)),
+        );
+      },
+      ac.signal,
+    );
+
+    setMessages((prev) =>
+      prev.map((m) => (m.id === assistantId ? { ...m, streaming: false } : m)),
+    );
+    setStatus("idle");
+  }, [status]);
+
+  // Edit a past user message: truncate the local thread at that point (mirrors
+  // the server discarding the edited message + everything after it), then
+  // stream the new reply into a fresh placeholder — same model as regenerate().
+  const editMessage = useCallback(
+    async (messageId: string, content: string) => {
+      const sessionID = activeRef.current;
+      const trimmed = content.trim();
+      if (!sessionID || !trimmed || status === "streaming") return;
+
+      lastUserRef.current = trimmed;
+      const assistantId = crypto.randomUUID();
+      setMessages((prev) => {
+        const idx = prev.findIndex((m) => m.id === messageId);
+        if (idx === -1) return prev;
+        return [
+          ...prev.slice(0, idx),
+          { id: crypto.randomUUID(), role: "user", text: trimmed, tools: [], attachments: [], citations: [], streaming: false },
+          { id: assistantId, role: "assistant", text: "", tools: [], attachments: [], citations: [], streaming: true },
+        ];
+      });
+      setStatus("streaming");
+
+      const ac = new AbortController();
+      abortRef.current = ac;
+
+      await editMessageApi(
+        sessionID,
+        messageId,
+        trimmed,
+        (e) => {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === assistantId ? reduce(m, e) : m)),
+          );
+        },
+        ac.signal,
+      );
+
+      setMessages((prev) =>
+        prev.map((m) => (m.id === assistantId ? { ...m, streaming: false } : m)),
+      );
+      setStatus("idle");
+    },
+    [status],
+  );
+
   const stop = useCallback(() => abortRef.current?.abort(), []);
 
   return {
@@ -182,6 +272,8 @@ export function useChat() {
     openSession,
     newChat,
     retry,
+    regenerate,
+    editMessage,
     stop,
     sessionID: activeSessionID,
   };

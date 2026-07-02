@@ -43,6 +43,7 @@ export const SearchTool = Tool.define({
           app: it.content?.app_name,
           frame_id: it.content?.frame_id,
           timestamp: it.content?.timestamp,
+          browser_url: it.content?.browser_url,
         })),
       ),
     };

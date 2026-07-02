@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { streamSSE } from "hono/streaming";
+import { streamSSE, type SSEStreamingApi } from "hono/streaming";
 import { z } from "zod";
 import { ok, fail } from "./schema";
 import { store } from "./session/store";
@@ -13,6 +13,40 @@ const ChatRequest = z.object({
 });
 
 export const app = new Hono();
+
+// Shared by /chat, /sessions/:id/regenerate, and message edit: run the model
+// over `history`, stream events out, then persist the reply. `signal` is the
+// request's own AbortSignal — it fires when the client disconnects (e.g. the
+// Stop button), which cancels the in-flight model/tool calls instead of
+// letting them run to completion after nobody is listening.
+async function runAndPersist(
+  stream: SSEStreamingApi,
+  sessionID: string,
+  history: ReturnType<typeof windowMessages>,
+  signal: AbortSignal,
+) {
+  const result = await chat({
+    sessionID,
+    messages: history,
+    emit: (e) => stream.writeSSE({ event: e.type, data: JSON.stringify(e) }),
+    signal,
+  });
+
+  // Nothing to save if the client stopped before any text/attachment arrived.
+  if (!result.answer && !result.attachments.length && !result.error) return;
+
+  store.append({
+    id: crypto.randomUUID(),
+    sessionID,
+    role: "assistant",
+    content: result.error
+      ? `[${result.error.name}] ${result.error.message}`
+      : result.answer,
+    createdAt: Date.now(),
+    attachments: result.attachments,
+    citations: result.citations,
+  });
+}
 
 app.use("*", cors());
 
@@ -83,21 +117,53 @@ app.post("/chat", async (c) => {
       event: "session",
       data: JSON.stringify({ sessionID: session.id }),
     });
-
-    const result = await chat({
-      sessionID: session.id,
-      messages: history,
-      emit: (e) => stream.writeSSE({ event: e.type, data: JSON.stringify(e) }),
-    });
-
-    store.append({
-      id: crypto.randomUUID(),
-      sessionID: session.id,
-      role: "assistant",
-      content: result.error
-        ? `[${result.error.name}] ${result.error.message}`
-        : result.answer,
-      createdAt: Date.now(),
-    });
+    await runAndPersist(stream, session.id, history, c.req.raw.signal);
   });
+});
+
+app.post("/sessions/:id/regenerate", (c) => {
+  const id = c.req.param("id");
+  if (!store.getSession(id)) return c.json(fail("session not found"), 404);
+
+  const all = store.messages(id);
+  const last = all[all.length - 1];
+  if (!last || last.role !== "assistant") {
+    return c.json(fail("nothing to regenerate — the last message isn't a reply"), 422);
+  }
+  store.deleteMessage(last.id);
+
+  const history = windowMessages(store.messages(id));
+  return streamSSE(c, (stream) => runAndPersist(stream, id, history, c.req.raw.signal));
+});
+
+const EditRequest = z.object({ content: z.string().min(1).max(8000) });
+
+app.post("/sessions/:id/messages/:messageId/edit", async (c) => {
+  const id = c.req.param("id");
+  const messageId = c.req.param("messageId");
+  if (!store.getSession(id)) return c.json(fail("session not found"), 404);
+
+  const parsed = EditRequest.safeParse(await c.req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return c.json(fail(parsed.error.issues[0]?.message ?? "invalid request"), 422);
+  }
+
+  const target = store.messages(id).find((m) => m.id === messageId);
+  if (!target || target.role !== "user") {
+    return c.json(fail("message not found or not editable"), 422);
+  }
+
+  // Editing a user message discards it and everything after (no branching
+  // yet), then replays from a fresh copy of it — same as ChatGPT's edit.
+  store.deleteMessagesFrom(messageId);
+  store.append({
+    id: crypto.randomUUID(),
+    sessionID: id,
+    role: "user",
+    content: parsed.data.content,
+    createdAt: Date.now(),
+  });
+
+  const history = windowMessages(store.messages(id));
+  return streamSSE(c, (stream) => runAndPersist(stream, id, history, c.req.raw.signal));
 });

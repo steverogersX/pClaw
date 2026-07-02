@@ -11,6 +11,10 @@ export namespace Tool {
     mime?: string;
     frameId?: number;
     timestamp?: string;
+    /** App/window that produced this capture (e.g. "Google Chrome", "Slack"). */
+    appName?: string;
+    /** Page URL when the capture is from a browser tab — used to resolve a favicon. */
+    sourceUrl?: string;
   }
 
   export interface Context<M extends Metadata = Metadata> {

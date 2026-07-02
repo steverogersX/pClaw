@@ -7,6 +7,7 @@ import {
   Paperclip,
   PlugZap,
   RotateCcw,
+  Square,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,6 +21,7 @@ import { cn } from "@/lib/utils";
 
 export function ChatComposer({
   onSend,
+  onStop,
   className,
   busy = false,
   agentRunning = true,
@@ -27,6 +29,7 @@ export function ChatComposer({
   onRetry,
 }: {
   onSend?: (text: string) => void;
+  onStop?: () => void;
   className?: string;
   busy?: boolean;
   agentRunning?: boolean;
@@ -88,19 +91,26 @@ export function ChatComposer({
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <Button
-            size="icon"
-            className="size-7 rounded-md"
-            aria-label="Send"
-            onClick={submit}
-            disabled={busy || !input.trim()}
-          >
-            {busy ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
+          {busy ? (
+            <Button
+              size="icon"
+              className="size-7 rounded-md"
+              aria-label="Stop generating"
+              onClick={onStop}
+            >
+              <Square className="size-3.5 fill-current" />
+            </Button>
+          ) : (
+            <Button
+              size="icon"
+              className="size-7 rounded-md"
+              aria-label="Send"
+              onClick={submit}
+              disabled={!input.trim()}
+            >
               <ArrowUp className="size-4" />
-            )}
-          </Button>
+            </Button>
+          )}
         </div>
 
         {!agentRunning && (

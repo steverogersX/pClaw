@@ -1,1 +1,5 @@
-Fetch the actual screenshot image for a given frame_id (decoded from screenpipe's recorded video). Use when the user wants to see what was on screen, or to attach visual evidence to an answer. Returns the image as an attachment.
+Fetch the actual screenshot image for a given frame_id (decoded from screenpipe's recorded video). Returns the image as an attachment shown to the user.
+
+Call this only when the question genuinely needs a visual answer: "show me", "what did X look like", a UI/design/error screenshot, or "what was on screen". Do NOT call it just because a frame_id is present in earlier search results — most questions (what was said, summaries, decisions, exact text) are fully answered without an image. When in doubt, answer with text only.
+
+When you do call it, also pass app_name and source_url if the search result that gave you this frame_id included them — this lets the UI show which app/site the screenshot came from.
