@@ -4,6 +4,7 @@ import { Registry } from "../tool/registry";
 import { truncate } from "../tool/truncate";
 import type { Tool } from "../tool/tool";
 import type { Message } from "./message";
+import type { Citation } from "./citation";
 import { fromError, type AgentError } from "./error";
 import SYSTEM from "../agent/prompt/memory.txt";
 
@@ -12,6 +13,7 @@ export type StreamEvent =
   | { type: "tool-start"; tool: string; args: unknown }
   | { type: "tool-result"; tool: string; title: string }
   | { type: "attachment"; attachment: Tool.Attachment }
+  | { type: "citations"; citations: Citation[] }
   | { type: "notice"; message: string }
   | { type: "error"; error: AgentError }
   | { type: "done"; answer: string; sources: unknown[] };
@@ -19,8 +21,18 @@ export type StreamEvent =
 export interface ChatResult {
   answer: string;
   attachments: Tool.Attachment[];
+  citations: Citation[];
   sources: unknown[];
   error?: AgentError;
+}
+
+interface SearchResultItem {
+  type?: string;
+  text?: string;
+  app?: string;
+  frame_id?: number;
+  timestamp?: string;
+  browser_url?: string;
 }
 
 export async function chat(input: {
@@ -32,6 +44,7 @@ export async function chat(input: {
   const emit = input.emit ?? (() => {});
   const attachments: Tool.Attachment[] = [];
   const sources: unknown[] = [];
+  const citations: Citation[] = [];
   const abort = new AbortController();
 
   const tools = Object.fromEntries(
@@ -54,6 +67,33 @@ export async function chat(input: {
               attachments.push(a);
               await emit({ type: "attachment", attachment: a });
             }
+
+            // Number keyword_search results globally across the whole answer so
+            // the model can cite them as [n](#cite-n) — the numbers are assigned
+            // here (deterministically, from real tool output), not by the model.
+            if (t.id === "keyword_search") {
+              let items: SearchResultItem[];
+              try {
+                items = JSON.parse(res.output);
+              } catch {
+                return truncate(res.output);
+              }
+              const withCite = items.map((it) => {
+                const n = citations.length + 1;
+                citations.push({
+                  n,
+                  app: it.app,
+                  text: it.text ?? "",
+                  frameId: it.frame_id,
+                  timestamp: it.timestamp,
+                  sourceUrl: it.browser_url,
+                });
+                return { ...it, cite: n };
+              });
+              await emit({ type: "citations", citations: [...citations] });
+              return truncate(JSON.stringify(withCite));
+            }
+
             return truncate(res.output);
           } catch (err) {
             return `ERROR from ${t.id}: ${
@@ -116,6 +156,7 @@ export async function chat(input: {
   if (error && error.isRetryable && !produced && fb) {
     attachments.length = 0;
     sources.length = 0;
+    citations.length = 0;
     await emit({ type: "notice", message: "Primary model unavailable — falling back to Mistral." });
     ({ answer, error, produced } = await runStream(fb));
   }
@@ -123,5 +164,5 @@ export async function chat(input: {
   if (error) await emit({ type: "error", error });
   else await emit({ type: "done", answer, sources });
 
-  return { answer, attachments, sources, error };
+  return { answer, attachments, citations, sources, error };
 }

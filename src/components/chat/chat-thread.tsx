@@ -59,7 +59,9 @@ function AssistantMessage({
       )}
 
       {message.text && (
-        <Markdown streaming={message.streaming}>{message.text}</Markdown>
+        <Markdown streaming={message.streaming} citations={message.citations}>
+          {message.text}
+        </Markdown>
       )}
 
       {empty && message.streaming && <Thinking />}

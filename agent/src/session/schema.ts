@@ -18,6 +18,8 @@ export const messages = sqliteTable(
     createdAt: integer("created_at").notNull(),
     // JSON-serialized Tool.Attachment[]
     attachments: text("attachments"),
+    // JSON-serialized Citation[]
+    citations: text("citations"),
   },
   (t) => [index("idx_messages_session").on(t.sessionId, t.createdAt)],
 );

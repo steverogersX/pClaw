@@ -99,6 +99,7 @@ app.post("/chat", async (c) => {
         : result.answer,
       createdAt: Date.now(),
       attachments: result.attachments,
+      citations: result.citations,
     });
   });
 });

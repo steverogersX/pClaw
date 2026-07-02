@@ -1,4 +1,5 @@
 import type { Tool } from "../tool/tool";
+import type { Citation } from "./citation";
 
 export type Role = "user" | "assistant" | "tool";
 
@@ -10,4 +11,5 @@ export interface Message {
   toolCallID?: string;
   createdAt: number;
   attachments?: Tool.Attachment[];
+  citations?: Citation[];
 }

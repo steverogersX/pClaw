@@ -47,15 +47,20 @@ function bootstrap(db: BunSQLiteDatabase) {
       content      TEXT NOT NULL,
       tool_call_id TEXT,
       created_at   INTEGER NOT NULL,
-      attachments  TEXT
+      attachments  TEXT,
+      citations    TEXT
     )`);
   db.run(sql`
     CREATE INDEX IF NOT EXISTS idx_messages_session ON messages (session_id, created_at)`);
 
-  // Migration for databases created before the attachments column existed.
+  // Migration for databases created before these columns existed.
   const cols = db.all<{ name: string }>(sql`PRAGMA table_info(messages)`);
-  if (!cols.some((c) => c.name === "attachments")) {
+  const names = new Set(cols.map((c) => c.name));
+  if (!names.has("attachments")) {
     db.run(sql`ALTER TABLE messages ADD COLUMN attachments TEXT`);
+  }
+  if (!names.has("citations")) {
+    db.run(sql`ALTER TABLE messages ADD COLUMN citations TEXT`);
   }
 }
 
@@ -158,6 +163,10 @@ export function createStore(path = process.env.AGENT_DB ?? "agent.db"): Store {
             message.attachments && message.attachments.length > 0
               ? JSON.stringify(message.attachments)
               : null,
+          citations:
+            message.citations && message.citations.length > 0
+              ? JSON.stringify(message.citations)
+              : null,
         })
         .run();
     },
@@ -177,6 +186,7 @@ export function createStore(path = process.env.AGENT_DB ?? "agent.db"): Store {
         toolCallID: r.toolCallId ?? undefined,
         createdAt: r.createdAt,
         attachments: r.attachments ? JSON.parse(r.attachments) : undefined,
+        citations: r.citations ? JSON.parse(r.citations) : undefined,
       }));
     },
   };

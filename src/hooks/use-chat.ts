@@ -4,6 +4,7 @@ import {
   streamChat,
   type AgentError,
   type Attachment,
+  type Citation,
   type StoredMessage,
   type StreamEvent,
 } from "@/lib/agent";
@@ -20,6 +21,7 @@ export interface UIMessage {
   text: string;
   tools: ToolCall[];
   attachments: Attachment[];
+  citations: Citation[];
   error?: AgentError;
   streaming: boolean;
 }
@@ -43,6 +45,8 @@ function reduce(m: UIMessage, e: StreamEvent): UIMessage {
     }
     case "attachment":
       return { ...m, attachments: [...m.attachments, e.attachment] };
+    case "citations":
+      return { ...m, citations: e.citations };
     case "error":
       return { ...m, error: e.error, streaming: false };
     case "done":
@@ -59,6 +63,7 @@ function toUIMessage(m: StoredMessage): UIMessage {
     text: m.content,
     tools: [],
     attachments: m.attachments ?? [],
+    citations: m.citations ?? [],
     streaming: false,
   };
 }
@@ -85,8 +90,8 @@ export function useChat() {
     const assistantId = crypto.randomUUID();
     setMessages((prev) => [
       ...prev,
-      { id: crypto.randomUUID(), role: "user", text, tools: [], attachments: [], streaming: false },
-      { id: assistantId, role: "assistant", text: "", tools: [], attachments: [], streaming: true },
+      { id: crypto.randomUUID(), role: "user", text, tools: [], attachments: [], citations: [], streaming: false },
+      { id: assistantId, role: "assistant", text: "", tools: [], attachments: [], citations: [], streaming: true },
     ]);
     setStatus("streaming");
 

@@ -15,6 +15,15 @@ export interface Attachment {
   sourceUrl?: string;
 }
 
+export interface Citation {
+  n: number;
+  app?: string;
+  text: string;
+  frameId?: number;
+  timestamp?: string;
+  sourceUrl?: string;
+}
+
 export interface AgentError {
   name: string;
   message: string;
@@ -28,6 +37,7 @@ export type StreamEvent =
   | { type: "tool-start"; tool: string; args: unknown }
   | { type: "tool-result"; tool: string; title: string }
   | { type: "attachment"; attachment: Attachment }
+  | { type: "citations"; citations: Citation[] }
   | { type: "error"; error: AgentError }
   | { type: "done"; answer: string; sources: unknown[] };
 
@@ -45,6 +55,7 @@ export interface StoredMessage {
   content: string;
   createdAt: number;
   attachments?: Attachment[];
+  citations?: Citation[];
 }
 
 function networkError(err: unknown): AgentError {
