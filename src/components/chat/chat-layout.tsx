@@ -1,8 +1,5 @@
-import { Link } from "react-router-dom";
-import { Plus, Share2 } from "lucide-react";
+import { MoreHorizontal, Share2, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import {
   SidebarInset,
   SidebarProvider,
@@ -24,39 +21,45 @@ export function ChatLayout({
       <SidebarProvider className="min-h-0 flex-1">
         <ChatSidebar />
         <SidebarInset className="flex h-full min-w-0 flex-col">
-        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
-          <div className="flex items-center gap-1">
-            <SidebarTrigger className="text-muted-foreground" />
-            <Button
-              asChild
-              variant="ghost"
-              size="icon"
-              className="size-8 text-muted-foreground"
-              aria-label="New chat"
-            >
-              <Link to="/">
-                <Plus className="size-4" />
-              </Link>
-            </Button>
-            <Separator orientation="vertical" className="mx-1 !h-5" />
-            {title}
-          </div>
+          {/* Notion-style breadcrumb strip: quiet, borderless, compact */}
+          <header className="flex h-11 shrink-0 items-center justify-between gap-2 px-2.5">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <SidebarTrigger className="size-7 text-muted-foreground hover:text-foreground" />
+              <div className="flex min-w-0 items-center gap-1 text-sm">
+                {title}
+              </div>
+            </div>
 
-          <div className="flex items-center gap-2">
-            <Badge variant="secondary" className="gap-1.5">
-              <span className="size-1.5 rounded-full bg-primary" />
-              Local memory
-            </Badge>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-8 text-muted-foreground"
-              aria-label="Share"
-            >
-              <Share2 className="size-4" />
-            </Button>
-          </div>
-        </header>
+            <div className="flex items-center gap-0.5 text-muted-foreground">
+              <span className="mr-1 hidden items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground sm:flex">
+                <span className="size-1.5 rounded-full bg-primary" />
+                Local memory
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-[13px] font-normal text-muted-foreground hover:text-foreground"
+              >
+                <Share2 className="size-4" /> Share
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7 text-muted-foreground hover:text-foreground"
+                aria-label="Favorite"
+              >
+                <Star className="size-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7 text-muted-foreground hover:text-foreground"
+                aria-label="More"
+              >
+                <MoreHorizontal className="size-4" />
+              </Button>
+            </div>
+          </header>
 
           <div className="flex min-h-0 flex-1 flex-col">{children}</div>
         </SidebarInset>

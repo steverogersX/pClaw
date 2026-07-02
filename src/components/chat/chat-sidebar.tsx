@@ -1,5 +1,8 @@
 import { Link, useLocation } from "react-router-dom";
 import {
+  ChevronsUpDown,
+  Home,
+  MessageSquare,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -7,12 +10,12 @@ import {
   Settings,
   Trash2,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -24,7 +27,6 @@ import {
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
-  SidebarInput,
   SidebarMenu,
   SidebarMenuAction,
   SidebarMenuButton,
@@ -36,34 +38,96 @@ import { CHAT_HISTORY } from "@/lib/chat-data";
 export function ChatSidebar() {
   const { pathname } = useLocation();
   return (
-    <Sidebar>
-      <SidebarHeader className="gap-2">
-        <div className="flex items-center gap-2 px-1 py-1">
-          <div className="grid size-7 place-items-center rounded-lg bg-primary text-primary-foreground">
-            <span className="font-display text-sm font-bold">p</span>
-          </div>
-          <span className="font-display text-base font-semibold tracking-tight">
-            pClaw
-          </span>
-        </div>
-
-        <Button asChild className="w-full justify-start gap-2">
-          <Link to="/">
-            <Plus className="size-4" />
-            New chat
-          </Link>
-        </Button>
-
-        <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <SidebarInput placeholder="Search memory…" className="pl-8" />
-        </div>
+    <Sidebar className="border-r border-sidebar-border">
+      {/* Workspace switcher — Notion's top-left identity block */}
+      <SidebarHeader className="p-1.5">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-sidebar-accent">
+              <div className="grid size-6 shrink-0 place-items-center rounded bg-primary text-[13px] font-semibold text-primary-foreground">
+                p
+              </div>
+              <span className="flex-1 truncate text-sm font-semibold">
+                pClaw
+              </span>
+              <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-60">
+            <DropdownMenuLabel className="flex items-center gap-2 font-normal">
+              <Avatar className="size-8">
+                <AvatarFallback className="bg-primary/15 text-[11px] font-semibold text-primary">
+                  BW
+                </AvatarFallback>
+              </Avatar>
+              <div className="grid leading-tight">
+                <span className="truncate text-sm font-medium">Bruce Wayne</span>
+                <span className="truncate text-xs text-muted-foreground">
+                  roshan@vocallabsai.com
+                </span>
+              </div>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link to="/settings">
+                <Settings className="size-4" /> Settings
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem>Manage memory</DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link to="/onboarding">Replay onboarding</Link>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="gap-0 px-1.5">
+        {/* Primary navigation — quiet rows, no colored buttons */}
+        <SidebarGroup className="py-1">
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton className="text-sidebar-foreground/80">
+                  <Search className="size-4 text-muted-foreground" />
+                  <span>Search</span>
+                  <kbd className="ml-auto font-sans text-[11px] font-normal text-muted-foreground/70">
+                    ⌘K
+                  </kbd>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={pathname === "/"}
+                  className="text-sidebar-foreground/80 data-[active=true]:text-sidebar-foreground"
+                >
+                  <Link to="/">
+                    <Home className="size-4 text-muted-foreground" />
+                    <span>Home</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  className="text-sidebar-foreground/80"
+                >
+                  <Link to="/">
+                    <Plus className="size-4 text-muted-foreground" />
+                    <span>New chat</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        {/* Recents, grouped by day like a Notion page tree */}
         {CHAT_HISTORY.map((group) => (
-          <SidebarGroup key={group.label}>
-            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+          <SidebarGroup key={group.label} className="py-1">
+            <SidebarGroupLabel className="px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/60">
+              {group.label}
+            </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 {group.chats.map((chat) => (
@@ -72,8 +136,10 @@ export function ChatSidebar() {
                       asChild
                       isActive={pathname === `/c/${chat.id}`}
                       tooltip={chat.title}
+                      className="text-sidebar-foreground/80 data-[active=true]:text-sidebar-foreground"
                     >
                       <Link to={`/c/${chat.id}`}>
+                        <MessageSquare className="size-4 shrink-0 text-muted-foreground" />
                         <span className="truncate">{chat.title}</span>
                       </Link>
                     </SidebarMenuButton>
@@ -101,49 +167,23 @@ export function ChatSidebar() {
         ))}
       </SidebarContent>
 
-      <SidebarFooter>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <div className="flex items-center gap-1">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <SidebarMenuButton size="lg" className="flex-1">
-                    <Avatar className="size-8">
-                      <AvatarFallback className="bg-primary/15 text-xs font-semibold text-primary">
-                        BW
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="grid flex-1 text-left leading-tight">
-                      <span className="truncate text-sm font-medium">
-                        Bruce Wayne
-                      </span>
-                      <span className="truncate text-xs text-muted-foreground">
-                        Local workspace
-                      </span>
-                    </div>
-                  </SidebarMenuButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  side="top"
-                  align="start"
-                  className="w-52"
-                >
-                  <DropdownMenuItem asChild>
-                    <Link to="/settings">
-                      <Settings className="size-4" /> Settings
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem>Manage memory</DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/onboarding">Replay onboarding</Link>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <ModeToggle />
-            </div>
-          </SidebarMenuItem>
-        </SidebarMenu>
+      {/* Account block pinned to the bottom */}
+      <SidebarFooter className="p-1.5">
+        <div className="flex items-center gap-1">
+          <SidebarMenuButton asChild className="h-9 flex-1">
+            <Link to="/settings">
+              <Avatar className="size-6">
+                <AvatarFallback className="bg-primary/15 text-[10px] font-semibold text-primary">
+                  BW
+                </AvatarFallback>
+              </Avatar>
+              <div className="grid flex-1 leading-tight">
+                <span className="truncate text-sm">Bruce Wayne</span>
+              </div>
+            </Link>
+          </SidebarMenuButton>
+          <ModeToggle />
+        </div>
       </SidebarFooter>
     </Sidebar>
   );

@@ -44,13 +44,13 @@ export function ChatComposer({
 
   return (
     <div className={cn("mx-auto w-full max-w-3xl px-4 pb-4", className)}>
-      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/15">
+      <div className="overflow-hidden rounded-lg border border-border bg-background transition-colors focus-within:border-muted-foreground/40">
         <Textarea
           rows={1}
           value={input}
           onChange={(e) => setInput(e.currentTarget.value)}
           placeholder="Ask your memory anything…"
-          className="max-h-44 min-h-11 resize-none border-0 bg-transparent px-4 py-3 text-sm shadow-none focus-visible:ring-0"
+          className="max-h-44 min-h-11 resize-none border-0 bg-transparent px-3.5 py-3 text-sm shadow-none focus-visible:ring-0"
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
@@ -90,7 +90,7 @@ export function ChatComposer({
           </div>
           <Button
             size="icon"
-            className="size-8 rounded-lg"
+            className="size-7 rounded-md"
             aria-label="Send"
             onClick={submit}
             disabled={busy || !input.trim()}

@@ -22,12 +22,12 @@ const BANNERS: Banner[] = [
 ];
 
 const variantStyles: Record<BannerVariant, string> = {
-  info: "bg-primary/10",
+  info: "bg-muted",
   warning: "bg-amber-500/15 dark:bg-amber-400/10",
 };
 
 const iconStyles: Record<BannerVariant, string> = {
-  info: "text-primary",
+  info: "text-muted-foreground",
   warning: "text-amber-600 dark:text-amber-400",
 };
 

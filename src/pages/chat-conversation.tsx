@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -21,9 +21,14 @@ export default function ChatConversation() {
       title={
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm" className="gap-1.5 font-medium">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 gap-1.5 px-1.5 font-medium text-foreground"
+            >
+              <MessageSquare className="size-4 text-muted-foreground" />
               <span className="max-w-[40ch] truncate">{title}</span>
-              <ChevronDown className="size-4 text-muted-foreground" />
+              <ChevronDown className="size-3.5 text-muted-foreground" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">

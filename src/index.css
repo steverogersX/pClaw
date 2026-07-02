@@ -133,9 +133,10 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  --font-sans: "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  /* Notion uses the native UI font — Segoe UI on Windows */
+  --font-sans: ui-sans-serif, -apple-system, "Segoe UI", "Hanken Grotesk Variable", system-ui, Helvetica, Arial, sans-serif;
+  --font-display: ui-sans-serif, -apple-system, "Segoe UI", "Hanken Grotesk Variable", system-ui, Helvetica, Arial, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -154,10 +155,12 @@
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-sans);
-    font-feature-settings: "ss01", "cv01";
+    font-size: 14px;
+    line-height: 1.5;
   }
   ::selection {
-    background: color-mix(in oklch, var(--primary) 30%, transparent);
+    /* Notion's soft blue text selection */
+    background: color-mix(in oklch, var(--primary) 22%, transparent);
   }
 }
 
