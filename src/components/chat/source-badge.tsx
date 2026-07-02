@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Code2,
   FileText,
@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getNativeAppIcon } from "@/lib/native-icon";
 
 const APP_ICONS: Array<{ match: RegExp; icon: LucideIcon }> = [
   { match: /chrome|firefox|edge|safari|brave|arc\b/i, icon: Globe },
@@ -30,7 +31,7 @@ function appIcon(appName?: string): LucideIcon {
   return hit?.icon ?? Monitor;
 }
 
-function domainOf(url?: string): string | undefined {
+export function domainOf(url?: string): string | undefined {
   if (!url) return undefined;
   try {
     return new URL(url).hostname.replace(/^www\./, "");
@@ -40,8 +41,11 @@ function domainOf(url?: string): string | undefined {
 }
 
 // Fetches the site's own /favicon.ico directly rather than a third-party proxy
-// (Google/DDG) — a local-memory app shouldn't leak visited domains.
-export function SourceBadge({
+// (Google/DDG) — a local-memory app shouldn't leak visited domains. Falls back
+// to the real OS app icon (native-icon.ts) for non-browser captures, then a
+// generic semantic icon. Shared by SourceBadge (image overlay) and citation
+// chips (inline in text) so both resolve icons identically.
+export function SourceIcon({
   appName,
   sourceUrl,
   className,
@@ -52,10 +56,48 @@ export function SourceBadge({
 }) {
   const domain = domainOf(sourceUrl);
   const [faviconFailed, setFaviconFailed] = useState(false);
-  const label = domain ?? appName;
-  if (!label) return null;
+  const [nativeIcon, setNativeIcon] = useState<string | null>(null);
 
+  useEffect(() => {
+    setNativeIcon(null);
+    if (domain || !appName) return;
+    let cancelled = false;
+    getNativeAppIcon(appName).then((icon) => {
+      if (!cancelled) setNativeIcon(icon);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [appName, domain]);
+
+  if (domain && !faviconFailed) {
+    return (
+      <img
+        src={`https://${domain}/favicon.ico`}
+        alt=""
+        className={cn("bg-white/90", className)}
+        onError={() => setFaviconFailed(true)}
+      />
+    );
+  }
+  if (nativeIcon) {
+    return <img src={nativeIcon} alt="" className={className} />;
+  }
   const Icon = appIcon(appName);
+  return <Icon className={className} />;
+}
+
+export function SourceBadge({
+  appName,
+  sourceUrl,
+  className,
+}: {
+  appName?: string;
+  sourceUrl?: string;
+  className?: string;
+}) {
+  const label = domainOf(sourceUrl) ?? appName;
+  if (!label) return null;
 
   return (
     <span
@@ -64,16 +106,11 @@ export function SourceBadge({
         className,
       )}
     >
-      {domain && !faviconFailed ? (
-        <img
-          src={`https://${domain}/favicon.ico`}
-          alt=""
-          className="size-3.5 shrink-0 rounded-sm bg-white/90"
-          onError={() => setFaviconFailed(true)}
-        />
-      ) : (
-        <Icon className="size-3.5 shrink-0" />
-      )}
+      <SourceIcon
+        appName={appName}
+        sourceUrl={sourceUrl}
+        className="size-3.5 shrink-0 rounded-sm"
+      />
       <span className="truncate">{label}</span>
     </span>
   );
