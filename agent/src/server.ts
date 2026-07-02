@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { streamSSE } from "hono/streaming";
+import { streamSSE, type SSEStreamingApi } from "hono/streaming";
 import { z } from "zod";
 import { ok, fail } from "./schema";
 import { store } from "./session/store";
@@ -13,6 +13,32 @@ const ChatRequest = z.object({
 });
 
 export const app = new Hono();
+
+// Shared by /chat and /sessions/:id/regenerate: run the model over `history`,
+// stream events out, then persist the reply (with its attachments/citations).
+async function runAndPersist(
+  stream: SSEStreamingApi,
+  sessionID: string,
+  history: ReturnType<typeof windowMessages>,
+) {
+  const result = await chat({
+    sessionID,
+    messages: history,
+    emit: (e) => stream.writeSSE({ event: e.type, data: JSON.stringify(e) }),
+  });
+
+  store.append({
+    id: crypto.randomUUID(),
+    sessionID,
+    role: "assistant",
+    content: result.error
+      ? `[${result.error.name}] ${result.error.message}`
+      : result.answer,
+    createdAt: Date.now(),
+    attachments: result.attachments,
+    citations: result.citations,
+  });
+}
 
 app.use("*", cors());
 
@@ -83,23 +109,21 @@ app.post("/chat", async (c) => {
       event: "session",
       data: JSON.stringify({ sessionID: session.id }),
     });
-
-    const result = await chat({
-      sessionID: session.id,
-      messages: history,
-      emit: (e) => stream.writeSSE({ event: e.type, data: JSON.stringify(e) }),
-    });
-
-    store.append({
-      id: crypto.randomUUID(),
-      sessionID: session.id,
-      role: "assistant",
-      content: result.error
-        ? `[${result.error.name}] ${result.error.message}`
-        : result.answer,
-      createdAt: Date.now(),
-      attachments: result.attachments,
-      citations: result.citations,
-    });
+    await runAndPersist(stream, session.id, history);
   });
+});
+
+app.post("/sessions/:id/regenerate", (c) => {
+  const id = c.req.param("id");
+  if (!store.getSession(id)) return c.json(fail("session not found"), 404);
+
+  const all = store.messages(id);
+  const last = all[all.length - 1];
+  if (!last || last.role !== "assistant") {
+    return c.json(fail("nothing to regenerate — the last message isn't a reply"), 422);
+  }
+  store.deleteMessage(last.id);
+
+  const history = windowMessages(store.messages(id));
+  return streamSSE(c, (stream) => runAndPersist(stream, id, history));
 });

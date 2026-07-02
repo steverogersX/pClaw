@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { AlertTriangle, Check, Loader2, RotateCcw } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  Copy,
+  Loader2,
+  RotateCcw,
+  RotateCw,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useChatContext } from "@/components/chat/chat-provider";
@@ -10,14 +17,20 @@ import type { AgentError, Attachment } from "@/lib/agent";
 import { cn } from "@/lib/utils";
 
 export function ChatThread() {
-  const { messages, retry } = useChatContext();
+  const { messages, status, retry, regenerate } = useChatContext();
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8">
-      {messages.map((m) =>
+      {messages.map((m, i) =>
         m.role === "user" ? (
           <UserMessage key={m.id} message={m} />
         ) : (
-          <AssistantMessage key={m.id} message={m} onRetry={retry} />
+          <AssistantMessage
+            key={m.id}
+            message={m}
+            onRetry={retry}
+            onRegenerate={regenerate}
+            canRegenerate={i === messages.length - 1 && status !== "streaming"}
+          />
         ),
       )}
     </div>
@@ -39,11 +52,16 @@ function UserMessage({ message }: { message: UIMessage }) {
 function AssistantMessage({
   message,
   onRetry,
+  onRegenerate,
+  canRegenerate,
 }: {
   message: UIMessage;
   onRetry: () => void;
+  onRegenerate: () => void;
+  canRegenerate: boolean;
 }) {
   const empty = !message.text && !message.error;
+  const showActions = !message.streaming && !message.error && !!message.text;
   return (
     <div className="flex flex-col gap-2.5">
       {message.tools.length > 0 && (
@@ -67,6 +85,58 @@ function AssistantMessage({
       {empty && message.streaming && <Thinking />}
 
       {message.error && <ErrorCard error={message.error} onRetry={onRetry} />}
+
+      {showActions && (
+        <MessageActions
+          text={message.text}
+          onRegenerate={canRegenerate ? onRegenerate : undefined}
+        />
+      )}
+    </div>
+  );
+}
+
+function MessageActions({
+  text,
+  onRegenerate,
+}: {
+  text: string;
+  onRegenerate?: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  const copy = async () => {
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  return (
+    <div className="-ml-1.5 flex items-center gap-0.5 text-muted-foreground">
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-7 hover:text-foreground"
+        onClick={copy}
+        aria-label="Copy response"
+      >
+        {copied ? (
+          <Check className="size-3.5 text-primary" />
+        ) : (
+          <Copy className="size-3.5" />
+        )}
+      </Button>
+      {onRegenerate && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-7 hover:text-foreground"
+          onClick={onRegenerate}
+          aria-label="Regenerate response"
+        >
+          <RotateCw className="size-3.5" />
+        </Button>
+      )}
     </div>
   );
 }

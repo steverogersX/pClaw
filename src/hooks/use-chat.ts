@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import {
   getSessionMessages,
+  regenerateSession,
   streamChat,
   type AgentError,
   type Attachment,
@@ -176,6 +177,44 @@ export function useChat() {
     void run(lastUserRef.current, activeRef.current ?? crypto.randomUUID());
   }, [run, status]);
 
+  // Regenerate the last assistant reply in place: drop it, ask the server to
+  // re-run the model over the same history (it deletes+re-answers server-side
+  // too), and stream the new answer into a fresh placeholder. Unlike retry(),
+  // this never re-sends the user's message — only /chat does that.
+  const regenerate = useCallback(async () => {
+    const sessionID = activeRef.current;
+    if (!sessionID || status === "streaming") return;
+
+    const assistantId = crypto.randomUUID();
+    setMessages((prev) => {
+      const next = [...prev];
+      if (next.length && next[next.length - 1].role === "assistant") next.pop();
+      return [
+        ...next,
+        { id: assistantId, role: "assistant", text: "", tools: [], attachments: [], citations: [], streaming: true },
+      ];
+    });
+    setStatus("streaming");
+
+    const ac = new AbortController();
+    abortRef.current = ac;
+
+    await regenerateSession(
+      sessionID,
+      (e) => {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === assistantId ? reduce(m, e) : m)),
+        );
+      },
+      ac.signal,
+    );
+
+    setMessages((prev) =>
+      prev.map((m) => (m.id === assistantId ? { ...m, streaming: false } : m)),
+    );
+    setStatus("idle");
+  }, [status]);
+
   const stop = useCallback(() => abortRef.current?.abort(), []);
 
   return {
@@ -187,6 +226,7 @@ export function useChat() {
     openSession,
     newChat,
     retry,
+    regenerate,
     stop,
     sessionID: activeSessionID,
   };

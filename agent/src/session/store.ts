@@ -25,6 +25,7 @@ export interface Store {
   renameSession(id: string, title: string): void;
   deleteSession(id: string): void;
   append(message: Message): void;
+  deleteMessage(id: string): void;
   messages(sessionID: string): Message[];
 }
 
@@ -169,6 +170,10 @@ export function createStore(path = process.env.AGENT_DB ?? "agent.db"): Store {
               : null,
         })
         .run();
+    },
+
+    deleteMessage(id) {
+      db.delete(messages).where(eq(messages.id, id)).run();
     },
 
     messages(sessionID) {

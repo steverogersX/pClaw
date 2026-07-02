@@ -117,29 +117,48 @@ export function deleteSession(id: string) {
   return apiFetch<{ deleted: boolean }>(`/sessions/${id}`, { method: "DELETE" });
 }
 
-export async function streamChat(
-  body: { message: string; sessionID?: string },
+async function consumeSSE(
+  res: Response,
+  onEvent: (event: StreamEvent) => void,
+): Promise<void> {
+  const parser = createParser({
+    onEvent(ev) {
+      const data = ev.data ? JSON.parse(ev.data) : {};
+      if (ev.event === "session") {
+        onEvent({ type: "session", sessionID: data.sessionID });
+      } else {
+        onEvent(data as StreamEvent);
+      }
+    },
+  });
+
+  const reader = res.body!.getReader();
+  const decoder = new TextDecoder();
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parser.feed(decoder.decode(value, { stream: true }));
+  }
+}
+
+// Shared by streamChat and regenerateSession: POST, stream SSE events out, or
+// surface a NetworkError/APIError through the same onEvent callback (never throws).
+async function postStream(
+  path: string,
+  body: unknown,
   onEvent: (event: StreamEvent) => void,
   signal?: AbortSignal,
 ): Promise<void> {
   let res: Response;
   try {
-    res = await fetch(`${AGENT_URL}/chat`, {
+    res = await fetch(`${AGENT_URL}${path}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
+      body: body ? JSON.stringify(body) : undefined,
       signal,
     });
   } catch (err) {
-    onEvent({
-      type: "error",
-      error: {
-        name: "NetworkError",
-        message:
-          err instanceof Error ? err.message : "could not reach the agent",
-        isRetryable: true,
-      },
-    });
+    onEvent({ type: "error", error: networkError(err) });
     return;
   }
 
@@ -157,22 +176,21 @@ export async function streamChat(
     return;
   }
 
-  const parser = createParser({
-    onEvent(ev) {
-      const data = ev.data ? JSON.parse(ev.data) : {};
-      if (ev.event === "session") {
-        onEvent({ type: "session", sessionID: data.sessionID });
-      } else {
-        onEvent(data as StreamEvent);
-      }
-    },
-  });
+  await consumeSSE(res, onEvent);
+}
 
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parser.feed(decoder.decode(value, { stream: true }));
-  }
+export function streamChat(
+  body: { message: string; sessionID?: string },
+  onEvent: (event: StreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  return postStream("/chat", body, onEvent, signal);
+}
+
+export function regenerateSession(
+  sessionID: string,
+  onEvent: (event: StreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  return postStream(`/sessions/${sessionID}/regenerate`, undefined, onEvent, signal);
 }
