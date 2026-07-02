@@ -1,6 +1,7 @@
-import { streamText, tool } from "ai";
-import { model } from "../provider/llm";
+import { streamText, tool, type LanguageModelV1 } from "ai";
+import { primaryModel, fallbackModel } from "../provider/llm";
 import { Registry } from "../tool/registry";
+import { truncate } from "../tool/truncate";
 import type { Tool } from "../tool/tool";
 import type { Message } from "./message";
 import { fromError, type AgentError } from "./error";
@@ -11,6 +12,7 @@ export type StreamEvent =
   | { type: "tool-start"; tool: string; args: unknown }
   | { type: "tool-result"; tool: string; title: string }
   | { type: "attachment"; attachment: Tool.Attachment }
+  | { type: "notice"; message: string }
   | { type: "error"; error: AgentError }
   | { type: "done"; answer: string; sources: unknown[] };
 
@@ -52,7 +54,7 @@ export async function chat(input: {
               attachments.push(a);
               await emit({ type: "attachment", attachment: a });
             }
-            return res.output;
+            return truncate(res.output);
           } catch (err) {
             return `ERROR from ${t.id}: ${
               err instanceof Error ? err.message : String(err)
@@ -64,43 +66,62 @@ export async function chat(input: {
   );
 
   const system = `${SYSTEM}\n\nThe current time is ${new Date().toISOString()}. Only ever call the tools listed above — never invent helper tools like now() or timedelta().`;
+  const messages = input.messages
+    .filter((m) => m.role === "user" || m.role === "assistant")
+    .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
 
-  const result = streamText({
-    model,
-    system,
-    messages: input.messages
-      .filter((m) => m.role === "user" || m.role === "assistant")
-      .map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),
-    tools,
-    maxSteps: 6,
-    maxRetries: 2,
-    abortSignal: abort.signal,
-  });
-
-  let answer = "";
-  let error: AgentError | undefined;
-
-  try {
-    for await (const part of result.fullStream) {
-      switch (part.type) {
-        case "text-delta":
-          answer += part.textDelta;
-          await emit({ type: "text", delta: part.textDelta });
-          break;
-        case "tool-call":
-          await emit({ type: "tool-start", tool: part.toolName, args: part.args });
-          break;
-        case "error":
-          error = fromError(part.error);
-          await emit({ type: "error", error });
-          break;
+  const runStream = async (
+    model: LanguageModelV1,
+  ): Promise<{ answer: string; error?: AgentError; produced: boolean }> => {
+    const result = streamText({
+      model,
+      system,
+      messages,
+      tools,
+      maxSteps: 6,
+      maxRetries: 2,
+      abortSignal: abort.signal,
+    });
+    let answer = "";
+    let error: AgentError | undefined;
+    let produced = false;
+    try {
+      for await (const part of result.fullStream) {
+        switch (part.type) {
+          case "text-delta":
+            produced = true;
+            answer += part.textDelta;
+            await emit({ type: "text", delta: part.textDelta });
+            break;
+          case "tool-call":
+            produced = true;
+            await emit({ type: "tool-start", tool: part.toolName, args: part.args });
+            break;
+          case "error":
+            error = fromError(part.error);
+            break;
+        }
       }
+    } catch (err) {
+      error = fromError(err);
     }
-  } catch (err) {
-    error = fromError(err);
-    await emit({ type: "error", error });
+    return { answer, error, produced };
+  };
+
+  let { answer, error, produced } = await runStream(primaryModel());
+
+  // Fall back to Mistral only if the primary failed transiently before emitting
+  // anything — so we never duplicate a partial stream.
+  const fb = fallbackModel();
+  if (error && error.isRetryable && !produced && fb) {
+    attachments.length = 0;
+    sources.length = 0;
+    await emit({ type: "notice", message: "Primary model unavailable — falling back to Mistral." });
+    ({ answer, error, produced } = await runStream(fb));
   }
 
-  if (!error) await emit({ type: "done", answer, sources });
+  if (error) await emit({ type: "error", error });
+  else await emit({ type: "done", answer, sources });
+
   return { answer, attachments, sources, error };
 }

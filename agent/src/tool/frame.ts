@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Tool } from "./tool";
 import { Config } from "../config";
+import { fetchWithTimeout } from "./http";
 import DESCRIPTION from "./frame.txt";
 
 export const FrameTool = Tool.define({
@@ -10,7 +11,7 @@ export const FrameTool = Tool.define({
     frame_id: z.number().int(),
   }),
   async execute(args, ctx) {
-    const res = await fetch(`${Config.screenpipeUrl}/frames/${args.frame_id}`, {
+    const res = await fetchWithTimeout(`${Config.screenpipeUrl}/frames/${args.frame_id}`, {
       headers: { authorization: `Bearer ${Config.screenpipeApiKey}` },
       signal: ctx.abort,
     });

@@ -34,6 +34,17 @@ class Settings:
     dataset: str = os.getenv("COGNEE_DATASET", "screen")
     # When the server starts, also run the ingestion loop in the background
     autoingest: bool = os.getenv("BRIDGE_AUTOINGEST", "true").lower() in ("1", "true", "yes")
+
+    # cognee's LLM for graph building (cognify). Mirrored here so the bridge can
+    # switch providers at runtime when the primary is rate-limited.
+    llm_provider: str = os.getenv("LLM_PROVIDER", "gemini")
+    llm_model: str = os.getenv("LLM_MODEL", "gemini/gemini-2.5-flash")
+    llm_api_key: str = os.getenv("LLM_API_KEY", "")
+    # Fallback LLM used for cognify when the primary returns a rate-limit (429).
+    # Empty api key → no fallback (we just pause and retry the primary next tick).
+    fallback_llm_provider: str = os.getenv("FALLBACK_LLM_PROVIDER", "mistral")
+    fallback_llm_model: str = os.getenv("FALLBACK_LLM_MODEL", "mistral/mistral-small-latest")
+    fallback_llm_api_key: str = os.getenv("FALLBACK_LLM_API_KEY", "")
     # cognee's stores. MUST be a short path on Windows — Lance filenames are deep
     # and blow past the 260-char MAX_PATH if nested under site-packages.
     cognee_system_root: str = os.getenv("COGNEE_SYSTEM_ROOT") or os.path.join(

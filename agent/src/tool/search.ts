@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Tool } from "./tool";
 import { Config } from "../config";
+import { fetchWithTimeout } from "./http";
 import DESCRIPTION from "./search.txt";
 
 export const SearchTool = Tool.define({
@@ -25,7 +26,7 @@ export const SearchTool = Tool.define({
     for (const [k, v] of Object.entries(params)) {
       if (v !== undefined && v !== "") url.searchParams.set(k, String(v));
     }
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
       headers: { authorization: `Bearer ${Config.screenpipeApiKey}` },
       signal: ctx.abort,
     });

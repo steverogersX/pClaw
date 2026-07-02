@@ -92,21 +92,44 @@ def _is_transient(exc: Exception) -> bool:
 # --- feeding cognee -------------------------------------------------------
 async def _do_feed(episodes: list[Episode]) -> None:
     """The actual cognee calls. Imported lazily so the rest of the bridge works
-    without cognee installed."""
+    without cognee installed.
+
+    `add` only loads raw text (no LLM). `cognify` builds the graph via the LLM,
+    so that's the only step that can be rate-limited. On a 429 from the primary
+    LLM we switch to the fallback (Mistral) and retry once; the switch is sticky
+    for the rest of the session so we don't re-hit the exhausted primary every
+    batch. If the fallback is also rate-limited, the error propagates to the
+    run's error handler (pause, cursor stays)."""
     import cognee
 
-    from .cognee_setup import configure
+    from . import cognee_setup
 
-    configure()
+    cognee_setup.configure()
     for ep in episodes:
         try:
             await cognee.add(ep.text, dataset_name=settings.dataset, node_set=[ep.node_id])
         except TypeError:
             await cognee.add(ep.text, dataset_name=settings.dataset)
+
+    async def _cognify() -> None:
+        try:
+            await cognee.cognify(datasets=[settings.dataset])
+        except TypeError:
+            await cognee.cognify()
+
     try:
-        await cognee.cognify(datasets=[settings.dataset])
-    except TypeError:
-        await cognee.cognify()
+        await _cognify()
+    except Exception as exc:  # noqa: BLE001 — only rate-limit triggers fallback
+        if _is_rate_limit(exc) and cognee_setup.active() == "primary" and cognee_setup.has_fallback():
+            log.warning(
+                "cognify rate-limited on %s — falling back to %s",
+                settings.llm_model,
+                settings.fallback_llm_model,
+            )
+            cognee_setup.use_fallback()
+            await _cognify()
+        else:
+            raise
 
 
 @retry(

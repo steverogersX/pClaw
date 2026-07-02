@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Tool } from "./tool";
 import { Config } from "../config";
+import { fetchWithTimeout } from "./http";
 import DESCRIPTION from "./recall.txt";
 
 export const RecallTool = Tool.define({
@@ -12,7 +13,7 @@ export const RecallTool = Tool.define({
     mode: z.enum(["chunks", "summaries"]).default("chunks"),
   }),
   async execute(args, ctx) {
-    const res = await fetch(`${Config.bridgeUrl}/recall`, {
+    const res = await fetchWithTimeout(`${Config.bridgeUrl}/recall`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(args),
