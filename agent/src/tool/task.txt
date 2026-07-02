@@ -1,0 +1,3 @@
+Delegate a self-contained sub-task to a fresh sub-agent that has its own isolated context. Use this for work that would clutter the main conversation — deep multi-step lookups, gathering across many frames, or a focused side-investigation.
+
+Give a clear, complete prompt: the sub-agent does NOT see this conversation, only what you pass in. It returns its final answer. Sub-agents cannot spawn further sub-agents.

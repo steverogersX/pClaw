@@ -1,18 +1,104 @@
+import { streamText, tool } from "ai";
+import { model } from "../provider/llm";
+import { Registry } from "../tool/registry";
 import type { Tool } from "../tool/tool";
 import type { Message } from "./message";
+import { fromError, type AgentError } from "./error";
+import SYSTEM from "../agent/prompt/memory.txt";
 
-export interface ChatInput {
-  sessionID: string;
-  messages: Message[];
-  tools: Tool.Info[];
-}
+export type StreamEvent =
+  | { type: "text"; delta: string }
+  | { type: "tool-start"; tool: string; args: unknown }
+  | { type: "tool-result"; tool: string; title: string }
+  | { type: "attachment"; attachment: Tool.Attachment }
+  | { type: "error"; error: AgentError }
+  | { type: "done"; answer: string; sources: unknown[] };
 
 export interface ChatResult {
   answer: string;
   attachments: Tool.Attachment[];
   sources: unknown[];
+  error?: AgentError;
 }
 
-export async function chat(_input: ChatInput): Promise<ChatResult> {
-  throw new Error("llm loop not implemented");
+export async function chat(input: {
+  sessionID: string;
+  messages: Message[];
+  tools?: Tool.Info[];
+  emit?: (e: StreamEvent) => void | Promise<void>;
+}): Promise<ChatResult> {
+  const emit = input.emit ?? (() => {});
+  const attachments: Tool.Attachment[] = [];
+  const sources: unknown[] = [];
+  const abort = new AbortController();
+
+  const tools = Object.fromEntries(
+    (input.tools ?? Registry.all()).map((t) => [
+      t.id,
+      tool({
+        description: t.description,
+        parameters: t.parameters,
+        execute: async (args: unknown) => {
+          try {
+            const res = await t.execute(args as never, {
+              sessionID: input.sessionID,
+              messageID: crypto.randomUUID(),
+              abort: abort.signal,
+              metadata: () => {},
+            });
+            sources.push({ tool: t.id, title: res.title, metadata: res.metadata });
+            await emit({ type: "tool-result", tool: t.id, title: res.title });
+            for (const a of res.attachments ?? []) {
+              attachments.push(a);
+              await emit({ type: "attachment", attachment: a });
+            }
+            return res.output;
+          } catch (err) {
+            return `ERROR from ${t.id}: ${
+              err instanceof Error ? err.message : String(err)
+            }. Do not retry the same call; answer with what you have or try a different tool.`;
+          }
+        },
+      }),
+    ]),
+  );
+
+  const result = streamText({
+    model,
+    system: SYSTEM,
+    messages: input.messages
+      .filter((m) => m.role === "user" || m.role === "assistant")
+      .map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),
+    tools,
+    maxSteps: 6,
+    maxRetries: 2,
+    abortSignal: abort.signal,
+  });
+
+  let answer = "";
+  let error: AgentError | undefined;
+
+  try {
+    for await (const part of result.fullStream) {
+      switch (part.type) {
+        case "text-delta":
+          answer += part.textDelta;
+          await emit({ type: "text", delta: part.textDelta });
+          break;
+        case "tool-call":
+          await emit({ type: "tool-start", tool: part.toolName, args: part.args });
+          break;
+        case "error":
+          error = fromError(part.error);
+          await emit({ type: "error", error });
+          break;
+      }
+    }
+  } catch (err) {
+    error = fromError(err);
+    await emit({ type: "error", error });
+  }
+
+  if (!error) await emit({ type: "done", answer, sources });
+  return { answer, attachments, sources, error };
 }

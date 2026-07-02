@@ -96,3 +96,5 @@ export function createStore(path = process.env.AGENT_DB ?? "agent.db"): Store {
     },
   };
 }
+
+export const store: Store = createStore();
