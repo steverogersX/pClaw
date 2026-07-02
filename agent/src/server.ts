@@ -98,6 +98,7 @@ app.post("/chat", async (c) => {
         ? `[${result.error.name}] ${result.error.message}`
         : result.answer,
       createdAt: Date.now(),
+      attachments: result.attachments,
     });
   });
 });

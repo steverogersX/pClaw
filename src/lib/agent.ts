@@ -11,6 +11,8 @@ export interface Attachment {
   mime?: string;
   frameId?: number;
   timestamp?: string;
+  appName?: string;
+  sourceUrl?: string;
 }
 
 export interface AgentError {
@@ -42,6 +44,7 @@ export interface StoredMessage {
   role: "user" | "assistant" | "tool";
   content: string;
   createdAt: number;
+  attachments?: Attachment[];
 }
 
 function networkError(err: unknown): AgentError {

@@ -46,10 +46,17 @@ function bootstrap(db: BunSQLiteDatabase) {
       role         TEXT NOT NULL,
       content      TEXT NOT NULL,
       tool_call_id TEXT,
-      created_at   INTEGER NOT NULL
+      created_at   INTEGER NOT NULL,
+      attachments  TEXT
     )`);
   db.run(sql`
     CREATE INDEX IF NOT EXISTS idx_messages_session ON messages (session_id, created_at)`);
+
+  // Migration for databases created before the attachments column existed.
+  const cols = db.all<{ name: string }>(sql`PRAGMA table_info(messages)`);
+  if (!cols.some((c) => c.name === "attachments")) {
+    db.run(sql`ALTER TABLE messages ADD COLUMN attachments TEXT`);
+  }
 }
 
 export function createStore(path = process.env.AGENT_DB ?? "agent.db"): Store {
@@ -147,6 +154,10 @@ export function createStore(path = process.env.AGENT_DB ?? "agent.db"): Store {
           content: message.content,
           toolCallId: message.toolCallID ?? null,
           createdAt: message.createdAt,
+          attachments:
+            message.attachments && message.attachments.length > 0
+              ? JSON.stringify(message.attachments)
+              : null,
         })
         .run();
     },
@@ -165,6 +176,7 @@ export function createStore(path = process.env.AGENT_DB ?? "agent.db"): Store {
         content: r.content,
         toolCallID: r.toolCallId ?? undefined,
         createdAt: r.createdAt,
+        attachments: r.attachments ? JSON.parse(r.attachments) : undefined,
       }));
     },
   };

@@ -16,6 +16,8 @@ export const messages = sqliteTable(
     content: text("content").notNull(),
     toolCallId: text("tool_call_id"),
     createdAt: integer("created_at").notNull(),
+    // JSON-serialized Tool.Attachment[]
+    attachments: text("attachments"),
   },
   (t) => [index("idx_messages_session").on(t.sessionId, t.createdAt)],
 );

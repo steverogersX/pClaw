@@ -58,7 +58,7 @@ function toUIMessage(m: StoredMessage): UIMessage {
     role: m.role === "assistant" ? "assistant" : "user",
     text: m.content,
     tools: [],
-    attachments: [],
+    attachments: m.attachments ?? [],
     streaming: false,
   };
 }

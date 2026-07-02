@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useChatContext } from "@/components/chat/chat-provider";
 import { Markdown } from "@/components/chat/markdown";
+import { SourceBadge } from "@/components/chat/source-badge";
 import type { ToolCall, UIMessage } from "@/hooks/use-chat";
 import type { AgentError, Attachment } from "@/lib/agent";
 import { cn } from "@/lib/utils";
@@ -105,10 +106,11 @@ function MediaGrid({ items }: { items: Attachment[] }) {
         {items.map((a, i) => {
           const src = a.url ?? (a.data ? `data:${a.mime ?? "image/jpeg"};base64,${a.data}` : undefined);
           if (!src) return null;
+          const hasSource = a.appName || a.sourceUrl;
           return (
             <figure
               key={i}
-              className="overflow-hidden rounded-lg border border-border bg-card"
+              className="group/media relative overflow-hidden rounded-lg border border-border bg-card"
             >
               {a.kind === "video" ? (
                 <video src={src} controls className="aspect-video w-full object-cover" />
@@ -122,8 +124,22 @@ function MediaGrid({ items }: { items: Attachment[] }) {
                   <img
                     src={src}
                     alt={a.caption ?? ""}
-                    className="aspect-video w-full object-cover transition-opacity hover:opacity-90"
+                    className="aspect-video w-full scale-100 object-cover transition-transform duration-200 group-hover/media:scale-105"
                   />
+                  {hasSource && (
+                    <>
+                      {/* Google-Images-style scrim so the source chip stays legible over any screenshot */}
+                      <span
+                        aria-hidden
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/70 to-transparent"
+                      />
+                      <SourceBadge
+                        appName={a.appName}
+                        sourceUrl={a.sourceUrl}
+                        className="absolute bottom-1.5 left-1.5"
+                      />
+                    </>
+                  )}
                 </button>
               )}
               {a.caption && (

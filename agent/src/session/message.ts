@@ -1,3 +1,5 @@
+import type { Tool } from "../tool/tool";
+
 export type Role = "user" | "assistant" | "tool";
 
 export interface Message {
@@ -7,4 +9,5 @@ export interface Message {
   content: string;
   toolCallID?: string;
   createdAt: number;
+  attachments?: Tool.Attachment[];
 }
