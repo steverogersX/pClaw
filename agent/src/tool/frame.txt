@@ -1,0 +1,1 @@
+Fetch the actual screenshot image for a given frame_id (decoded from screenpipe's recorded video). Use when the user wants to see what was on screen, or to attach visual evidence to an answer. Returns the image as an attachment.
