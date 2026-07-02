@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { drizzle, type BunSQLiteDatabase } from "drizzle-orm/bun-sqlite";
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, gte, sql } from "drizzle-orm";
 import { sessions, messages } from "./schema";
 import type { Message } from "./message";
 
@@ -26,6 +26,7 @@ export interface Store {
   deleteSession(id: string): void;
   append(message: Message): void;
   deleteMessage(id: string): void;
+  deleteMessagesFrom(id: string): void;
   messages(sessionID: string): Message[];
 }
 
@@ -174,6 +175,23 @@ export function createStore(path = process.env.AGENT_DB ?? "agent.db"): Store {
 
     deleteMessage(id) {
       db.delete(messages).where(eq(messages.id, id)).run();
+    },
+
+    deleteMessagesFrom(id) {
+      const target = db
+        .select({ sessionId: messages.sessionId, createdAt: messages.createdAt })
+        .from(messages)
+        .where(eq(messages.id, id))
+        .get();
+      if (!target) return;
+      db.delete(messages)
+        .where(
+          and(
+            eq(messages.sessionId, target.sessionId),
+            gte(messages.createdAt, target.createdAt),
+          ),
+        )
+        .run();
     },
 
     messages(sessionID) {

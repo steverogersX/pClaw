@@ -127,3 +127,35 @@ app.post("/sessions/:id/regenerate", (c) => {
   const history = windowMessages(store.messages(id));
   return streamSSE(c, (stream) => runAndPersist(stream, id, history));
 });
+
+const EditRequest = z.object({ content: z.string().min(1).max(8000) });
+
+app.post("/sessions/:id/messages/:messageId/edit", async (c) => {
+  const id = c.req.param("id");
+  const messageId = c.req.param("messageId");
+  if (!store.getSession(id)) return c.json(fail("session not found"), 404);
+
+  const parsed = EditRequest.safeParse(await c.req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return c.json(fail(parsed.error.issues[0]?.message ?? "invalid request"), 422);
+  }
+
+  const target = store.messages(id).find((m) => m.id === messageId);
+  if (!target || target.role !== "user") {
+    return c.json(fail("message not found or not editable"), 422);
+  }
+
+  // Editing a user message discards it and everything after (no branching
+  // yet), then replays from a fresh copy of it — same as ChatGPT's edit.
+  store.deleteMessagesFrom(messageId);
+  store.append({
+    id: crypto.randomUUID(),
+    sessionID: id,
+    role: "user",
+    content: parsed.data.content,
+    createdAt: Date.now(),
+  });
+
+  const history = windowMessages(store.messages(id));
+  return streamSSE(c, (stream) => runAndPersist(stream, id, history));
+});

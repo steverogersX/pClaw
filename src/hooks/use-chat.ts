@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import {
+  editMessage as editMessageApi,
   getSessionMessages,
   regenerateSession,
   streamChat,
@@ -215,6 +216,51 @@ export function useChat() {
     setStatus("idle");
   }, [status]);
 
+  // Edit a past user message: truncate the local thread at that point (mirrors
+  // the server discarding the edited message + everything after it), then
+  // stream the new reply into a fresh placeholder — same model as regenerate().
+  const editMessage = useCallback(
+    async (messageId: string, content: string) => {
+      const sessionID = activeRef.current;
+      const trimmed = content.trim();
+      if (!sessionID || !trimmed || status === "streaming") return;
+
+      lastUserRef.current = trimmed;
+      const assistantId = crypto.randomUUID();
+      setMessages((prev) => {
+        const idx = prev.findIndex((m) => m.id === messageId);
+        if (idx === -1) return prev;
+        return [
+          ...prev.slice(0, idx),
+          { id: crypto.randomUUID(), role: "user", text: trimmed, tools: [], attachments: [], citations: [], streaming: false },
+          { id: assistantId, role: "assistant", text: "", tools: [], attachments: [], citations: [], streaming: true },
+        ];
+      });
+      setStatus("streaming");
+
+      const ac = new AbortController();
+      abortRef.current = ac;
+
+      await editMessageApi(
+        sessionID,
+        messageId,
+        trimmed,
+        (e) => {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === assistantId ? reduce(m, e) : m)),
+          );
+        },
+        ac.signal,
+      );
+
+      setMessages((prev) =>
+        prev.map((m) => (m.id === assistantId ? { ...m, streaming: false } : m)),
+      );
+      setStatus("idle");
+    },
+    [status],
+  );
+
   const stop = useCallback(() => abortRef.current?.abort(), []);
 
   return {
@@ -227,6 +273,7 @@ export function useChat() {
     newChat,
     retry,
     regenerate,
+    editMessage,
     stop,
     sessionID: activeSessionID,
   };

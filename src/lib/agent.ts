@@ -194,3 +194,18 @@ export function regenerateSession(
 ): Promise<void> {
   return postStream(`/sessions/${sessionID}/regenerate`, undefined, onEvent, signal);
 }
+
+export function editMessage(
+  sessionID: string,
+  messageId: string,
+  content: string,
+  onEvent: (event: StreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  return postStream(
+    `/sessions/${sessionID}/messages/${messageId}/edit`,
+    { content },
+    onEvent,
+    signal,
+  );
+}

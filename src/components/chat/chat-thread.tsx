@@ -4,11 +4,13 @@ import {
   Check,
   Copy,
   Loader2,
+  Pencil,
   RotateCcw,
   RotateCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { useChatContext } from "@/components/chat/chat-provider";
 import { Markdown } from "@/components/chat/markdown";
 import { SourceBadge } from "@/components/chat/source-badge";
@@ -17,12 +19,17 @@ import type { AgentError, Attachment } from "@/lib/agent";
 import { cn } from "@/lib/utils";
 
 export function ChatThread() {
-  const { messages, status, retry, regenerate } = useChatContext();
+  const { messages, status, retry, regenerate, editMessage } = useChatContext();
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8">
       {messages.map((m, i) =>
         m.role === "user" ? (
-          <UserMessage key={m.id} message={m} />
+          <UserMessage
+            key={m.id}
+            message={m}
+            canEdit={status !== "streaming"}
+            onEdit={(text) => editMessage(m.id, text)}
+          />
         ) : (
           <AssistantMessage
             key={m.id}
@@ -37,13 +44,78 @@ export function ChatThread() {
   );
 }
 
-function UserMessage({ message }: { message: UIMessage }) {
+function UserMessage({
+  message,
+  canEdit,
+  onEdit,
+}: {
+  message: UIMessage;
+  canEdit: boolean;
+  onEdit: (text: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(message.text);
+
+  const save = () => {
+    const trimmed = draft.trim();
+    setEditing(false);
+    if (trimmed && trimmed !== message.text) onEdit(trimmed);
+  };
+
+  const cancel = () => {
+    setDraft(message.text);
+    setEditing(false);
+  };
+
+  if (editing) {
+    return (
+      <div className="flex justify-end">
+        <div className="w-full max-w-[80%] space-y-2">
+          <Textarea
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                save();
+              }
+              if (e.key === "Escape") cancel();
+            }}
+            className="min-h-20 resize-none text-sm"
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={cancel}>
+              Cancel
+            </Button>
+            <Button size="sm" onClick={save}>
+              Save
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex justify-end">
-      <div className="max-w-[80%] rounded-lg bg-secondary px-3.5 py-2 text-secondary-foreground">
-        <p className="whitespace-pre-wrap text-sm leading-relaxed">
-          {message.text}
-        </p>
+    <div className="group flex justify-end">
+      <div className="flex max-w-[80%] flex-col items-end gap-1">
+        <div className="rounded-lg bg-secondary px-3.5 py-2 text-secondary-foreground">
+          <p className="whitespace-pre-wrap text-sm leading-relaxed">
+            {message.text}
+          </p>
+        </div>
+        {canEdit && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-6 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100"
+            onClick={() => setEditing(true)}
+            aria-label="Edit message"
+          >
+            <Pencil className="size-3.5" />
+          </Button>
+        )}
       </div>
     </div>
   );
