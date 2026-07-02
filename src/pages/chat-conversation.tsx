@@ -20,7 +20,7 @@ export default function ChatConversation() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { messages, send, status, loading, loadError, openSession } =
+  const { messages, send, stop, status, loading, loadError, openSession } =
     useChatContext();
 
   // Load this conversation from the DB whenever the route id changes. `openSession`
@@ -89,6 +89,7 @@ export default function ChatConversation() {
       </ScrollArea>
       <ChatComposer
         onSend={send}
+        onStop={stop}
         busy={status === "streaming"}
         className="shrink-0"
       />

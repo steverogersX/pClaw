@@ -117,6 +117,10 @@ export function deleteSession(id: string) {
   return apiFetch<{ deleted: boolean }>(`/sessions/${id}`, { method: "DELETE" });
 }
 
+function isAbort(err: unknown): boolean {
+  return err instanceof DOMException && err.name === "AbortError";
+}
+
 async function consumeSSE(
   res: Response,
   onEvent: (event: StreamEvent) => void,
@@ -134,15 +138,22 @@ async function consumeSSE(
 
   const reader = res.body!.getReader();
   const decoder = new TextDecoder();
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parser.feed(decoder.decode(value, { stream: true }));
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parser.feed(decoder.decode(value, { stream: true }));
+    }
+  } catch (err) {
+    if (!isAbort(err)) throw err;
+    // Stopped mid-stream: whatever text/events already reached onEvent stays —
+    // we just stop reading, no error surfaced.
   }
 }
 
 // Shared by streamChat and regenerateSession: POST, stream SSE events out, or
-// surface a NetworkError/APIError through the same onEvent callback (never throws).
+// surface a NetworkError/APIError through the same onEvent callback (never
+// throws — an abort() from the Stop button ends the stream silently instead).
 async function postStream(
   path: string,
   body: unknown,
@@ -158,7 +169,7 @@ async function postStream(
       signal,
     });
   } catch (err) {
-    onEvent({ type: "error", error: networkError(err) });
+    if (!isAbort(err)) onEvent({ type: "error", error: networkError(err) });
     return;
   }
 
@@ -176,7 +187,11 @@ async function postStream(
     return;
   }
 
-  await consumeSSE(res, onEvent);
+  try {
+    await consumeSSE(res, onEvent);
+  } catch (err) {
+    onEvent({ type: "error", error: networkError(err) });
+  }
 }
 
 export function streamChat(

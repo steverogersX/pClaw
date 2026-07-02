@@ -14,18 +14,26 @@ const ChatRequest = z.object({
 
 export const app = new Hono();
 
-// Shared by /chat and /sessions/:id/regenerate: run the model over `history`,
-// stream events out, then persist the reply (with its attachments/citations).
+// Shared by /chat, /sessions/:id/regenerate, and message edit: run the model
+// over `history`, stream events out, then persist the reply. `signal` is the
+// request's own AbortSignal — it fires when the client disconnects (e.g. the
+// Stop button), which cancels the in-flight model/tool calls instead of
+// letting them run to completion after nobody is listening.
 async function runAndPersist(
   stream: SSEStreamingApi,
   sessionID: string,
   history: ReturnType<typeof windowMessages>,
+  signal: AbortSignal,
 ) {
   const result = await chat({
     sessionID,
     messages: history,
     emit: (e) => stream.writeSSE({ event: e.type, data: JSON.stringify(e) }),
+    signal,
   });
+
+  // Nothing to save if the client stopped before any text/attachment arrived.
+  if (!result.answer && !result.attachments.length && !result.error) return;
 
   store.append({
     id: crypto.randomUUID(),
@@ -109,7 +117,7 @@ app.post("/chat", async (c) => {
       event: "session",
       data: JSON.stringify({ sessionID: session.id }),
     });
-    await runAndPersist(stream, session.id, history);
+    await runAndPersist(stream, session.id, history, c.req.raw.signal);
   });
 });
 
@@ -125,7 +133,7 @@ app.post("/sessions/:id/regenerate", (c) => {
   store.deleteMessage(last.id);
 
   const history = windowMessages(store.messages(id));
-  return streamSSE(c, (stream) => runAndPersist(stream, id, history));
+  return streamSSE(c, (stream) => runAndPersist(stream, id, history, c.req.raw.signal));
 });
 
 const EditRequest = z.object({ content: z.string().min(1).max(8000) });
@@ -157,5 +165,5 @@ app.post("/sessions/:id/messages/:messageId/edit", async (c) => {
   });
 
   const history = windowMessages(store.messages(id));
-  return streamSSE(c, (stream) => runAndPersist(stream, id, history));
+  return streamSSE(c, (stream) => runAndPersist(stream, id, history, c.req.raw.signal));
 });

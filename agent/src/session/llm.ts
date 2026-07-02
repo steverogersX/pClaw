@@ -40,12 +40,19 @@ export async function chat(input: {
   messages: Message[];
   tools?: Tool.Info[];
   emit?: (e: StreamEvent) => void | Promise<void>;
+  /** Aborts the model call and tool executions when the client disconnects
+   * (e.g. the Stop button, which closes the fetch). */
+  signal?: AbortSignal;
 }): Promise<ChatResult> {
   const emit = input.emit ?? (() => {});
   const attachments: Tool.Attachment[] = [];
   const sources: unknown[] = [];
   const citations: Citation[] = [];
   const abort = new AbortController();
+  if (input.signal) {
+    if (input.signal.aborted) abort.abort();
+    else input.signal.addEventListener("abort", () => abort.abort(), { once: true });
+  }
 
   const tools = Object.fromEntries(
     (input.tools ?? Registry.all()).map((t) => [
@@ -160,6 +167,10 @@ export async function chat(input: {
     await emit({ type: "notice", message: "Primary model unavailable — falling back to Mistral." });
     ({ answer, error, produced } = await runStream(fb));
   }
+
+  // A user-initiated stop isn't a failure — keep whatever streamed and end
+  // cleanly, same as a normal completion, just cut short.
+  if (error?.name === "AbortedError") error = undefined;
 
   if (error) await emit({ type: "error", error });
   else await emit({ type: "done", answer, sources });
