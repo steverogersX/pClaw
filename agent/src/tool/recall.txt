@@ -1,0 +1,3 @@
+Search the user's private semantic memory (their screen and audio captured over time) for anything related to the query. Returns relevant past context with citations back to the source frames.
+
+Use this for fuzzy, conceptual, or cross-time recall — "what was I working on", "what did we decide about X", "who mentioned Y". Do NOT use it for exact keyword matches or very recent activity (the last few minutes may not be indexed yet) — use keyword_search for those.
