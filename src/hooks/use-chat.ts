@@ -1,8 +1,10 @@
 import { useCallback, useRef, useState } from "react";
 import {
+  getSessionMessages,
   streamChat,
   type AgentError,
   type Attachment,
+  type StoredMessage,
   type StreamEvent,
 } from "@/lib/agent";
 
@@ -50,26 +52,35 @@ function reduce(m: UIMessage, e: StreamEvent): UIMessage {
   }
 }
 
-const __SEED: UIMessage[] = Array.from({ length: 14 }, (_, i) => ({
-  id: `seed-${i}`,
-  role: i % 2 === 0 ? "user" : "assistant",
-  text:
-    i % 2 === 0
-      ? `This is a seeded user message number ${i} to force the thread to overflow so we can verify scrolling.`
-      : `And this is a longer assistant reply ${i}. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.`,
-  tools: [],
-  attachments: [],
-  streaming: false,
-}));
+function toUIMessage(m: StoredMessage): UIMessage {
+  return {
+    id: m.id,
+    role: m.role === "assistant" ? "assistant" : "user",
+    text: m.content,
+    tools: [],
+    attachments: [],
+    streaming: false,
+  };
+}
 
 export function useChat() {
-  const [messages, setMessages] = useState<UIMessage[]>(__SEED);
+  const [messages, setMessages] = useState<UIMessage[]>([]);
   const [status, setStatus] = useState<"idle" | "streaming">("idle");
-  const sessionRef = useRef<string | undefined>(undefined);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<AgentError | undefined>();
+  // `activeRef` mirrors `activeSessionID` for synchronous reads (routing/streaming
+  // decisions can't wait for a state flush).
+  const [activeSessionID, setActiveState] = useState<string | undefined>();
+  const activeRef = useRef<string | undefined>(undefined);
   const lastUserRef = useRef<string>("");
   const abortRef = useRef<AbortController | null>(null);
 
-  const run = useCallback(async (text: string) => {
+  const setActive = useCallback((id: string | undefined) => {
+    activeRef.current = id;
+    setActiveState(id);
+  }, []);
+
+  const run = useCallback(async (text: string, sessionID: string) => {
     lastUserRef.current = text;
     const assistantId = crypto.randomUUID();
     setMessages((prev) => [
@@ -83,10 +94,10 @@ export function useChat() {
     abortRef.current = ac;
 
     await streamChat(
-      { message: text, sessionID: sessionRef.current },
+      { message: text, sessionID },
       (e) => {
         if (e.type === "session") {
-          sessionRef.current = e.sessionID;
+          setActive(e.sessionID);
           return;
         }
         setMessages((prev) =>
@@ -100,15 +111,54 @@ export function useChat() {
       prev.map((m) => (m.id === assistantId ? { ...m, streaming: false } : m)),
     );
     setStatus("idle");
-  }, []);
+  }, [setActive]);
 
+  // Generate the id up front so callers can route to /c/<id> immediately; the
+  // server upserts a session with this id. Returns the id.
   const send = useCallback(
-    (text: string) => {
+    (text: string): string | undefined => {
       const trimmed = text.trim();
-      if (trimmed && status !== "streaming") void run(trimmed);
+      if (!trimmed || status === "streaming") return activeRef.current;
+      const id = activeRef.current ?? crypto.randomUUID();
+      setActive(id);
+      setLoadError(undefined);
+      void run(trimmed, id);
+      return id;
     },
-    [run, status],
+    [run, status, setActive],
   );
+
+  // Load an existing conversation from the DB. No-op if it's already the active
+  // session (e.g. the one we just started streaming) so we never clobber it.
+  const openSession = useCallback(
+    async (id: string) => {
+      if (id === activeRef.current) return;
+      abortRef.current?.abort();
+      setActive(id);
+      setStatus("idle");
+      setLoading(true);
+      setLoadError(undefined);
+      const { data, error } = await getSessionMessages(id);
+      if (error) {
+        setMessages([]);
+        setLoadError(error);
+      } else {
+        setMessages((data ?? []).map(toUIMessage));
+      }
+      setLoading(false);
+    },
+    [setActive],
+  );
+
+  const newChat = useCallback(() => {
+    abortRef.current?.abort();
+    setActive(undefined);
+    setMessages([]);
+    setLoadError(undefined);
+    setStatus("idle");
+    setLoading(false);
+    lastUserRef.current = "";
+  }, [setActive]);
 
   const retry = useCallback(() => {
     if (!lastUserRef.current || status === "streaming") return;
@@ -118,10 +168,21 @@ export function useChat() {
       if (next.length && next[next.length - 1].role === "user") next.pop();
       return next;
     });
-    void run(lastUserRef.current);
+    void run(lastUserRef.current, activeRef.current ?? crypto.randomUUID());
   }, [run, status]);
 
   const stop = useCallback(() => abortRef.current?.abort(), []);
 
-  return { messages, status, send, retry, stop, sessionID: sessionRef.current };
+  return {
+    messages,
+    status,
+    loading,
+    loadError,
+    send,
+    openSession,
+    newChat,
+    retry,
+    stop,
+    sessionID: activeSessionID,
+  };
 }

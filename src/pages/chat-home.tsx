@@ -1,18 +1,36 @@
+import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowUpRight, Home, Sparkles } from "lucide-react";
+import { Home } from "lucide-react";
 import { ChatLayout } from "@/components/chat/chat-layout";
 import { ChatComposer } from "@/components/chat/chat-composer";
+import { MemoryTimeline } from "@/components/home/memory-timeline";
 import { useChatContext } from "@/components/chat/chat-provider";
-import { SUGGESTIONS } from "@/lib/chat-data";
-import { cn } from "@/lib/utils";
+
+function greeting(hour: number) {
+  if (hour < 5) return "Good night";
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
 
 export default function ChatHome() {
   const navigate = useNavigate();
-  const { send, status } = useChatContext();
+  const { send, status, newChat } = useChatContext();
+
+  // Landing on Home always starts a clean conversation.
+  useEffect(() => newChat(), [newChat]);
+
+  const now = new Date();
+  const hello = greeting(now.getHours());
+  const dateLabel = now.toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
 
   const start = (text: string) => {
-    send(text);
-    navigate("/c/live");
+    const id = send(text);
+    if (id) navigate(`/c/${id}`);
   };
 
   return (
@@ -24,13 +42,17 @@ export default function ChatHome() {
         </span>
       }
     >
-      <div className="flex h-full flex-col items-center justify-center px-4">
+      <div className="flex h-full flex-col items-center overflow-y-auto px-4 py-10">
         <div className="w-full max-w-2xl">
-          <div className="mb-8 px-1">
-            <h1 className="text-[32px] font-bold leading-tight tracking-tight text-foreground">
-              Good evening, Bruce
+          {/* Greeting */}
+          <div className="mb-7 px-1">
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground/70">
+              {dateLabel}
+            </p>
+            <h1 className="mt-2 text-[34px] font-bold leading-[1.15] tracking-tight text-foreground">
+              {hello}, Bruce
             </h1>
-            <p className="mt-1 text-[15px] text-muted-foreground">
+            <p className="mt-1.5 text-[15px] text-muted-foreground">
               Ask your memory anything you&apos;ve seen, said, or heard.
             </p>
           </div>
@@ -41,28 +63,9 @@ export default function ChatHome() {
             className="px-0"
           />
 
-          <div className="mt-6 px-1">
-            <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/60">
-              Suggested
-            </p>
-            <div className="overflow-hidden rounded-lg border border-border">
-              {SUGGESTIONS.map((s, i) => (
-                <button
-                  key={s}
-                  onClick={() => start(s)}
-                  className={cn(
-                    "group flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm transition-colors hover:bg-accent",
-                    i > 0 && "border-t border-border",
-                  )}
-                >
-                  <span className="flex items-center gap-2.5 text-foreground/90">
-                    <Sparkles className="size-4 shrink-0 text-muted-foreground" />
-                    {s}
-                  </span>
-                  <ArrowUpRight className="size-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-                </button>
-              ))}
-            </div>
+          {/* Today's captured memories */}
+          <div className="mt-9 px-1">
+            <MemoryTimeline onOpen={start} />
           </div>
         </div>
       </div>

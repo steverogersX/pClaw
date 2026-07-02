@@ -16,13 +16,14 @@ export function ChatLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex h-screen flex-col">
-      <AppBanner />
-      <SidebarProvider className="min-h-0 flex-1">
-        <ChatSidebar />
-        <SidebarInset className="flex h-full min-w-0 flex-col">
-          {/* Notion-style breadcrumb strip: quiet, borderless, compact */}
-          <header className="flex h-11 shrink-0 items-center justify-between gap-2 px-2.5">
+    <SidebarProvider>
+      <ChatSidebar />
+      <SidebarInset className="flex h-svh min-w-0 flex-col">
+        {/* Banner lives in the content column so the fixed, full-height sidebar
+            isn't occluded by it and can scroll its own list correctly. */}
+        <AppBanner />
+        {/* Notion-style breadcrumb strip: quiet, borderless, compact */}
+        <header className="flex h-11 shrink-0 items-center justify-between gap-2 px-2.5">
             <div className="flex min-w-0 items-center gap-1.5">
               <SidebarTrigger className="size-7 text-muted-foreground hover:text-foreground" />
               <div className="flex min-w-0 items-center gap-1 text-sm">
@@ -64,6 +65,5 @@ export function ChatLayout({
           <div className="flex min-h-0 flex-1 flex-col">{children}</div>
         </SidebarInset>
       </SidebarProvider>
-    </div>
   );
 }

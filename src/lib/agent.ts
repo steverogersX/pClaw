@@ -29,6 +29,80 @@ export type StreamEvent =
   | { type: "error"; error: AgentError }
   | { type: "done"; answer: string; sources: unknown[] };
 
+export interface SessionSummary {
+  id: string;
+  title: string;
+  updatedAt: number;
+  messageCount: number;
+}
+
+export interface StoredMessage {
+  id: string;
+  sessionID: string;
+  role: "user" | "assistant" | "tool";
+  content: string;
+  createdAt: number;
+}
+
+function networkError(err: unknown): AgentError {
+  return {
+    name: "NetworkError",
+    message: err instanceof Error ? err.message : "could not reach the agent",
+    isRetryable: true,
+  };
+}
+
+// Thin JSON helper mirroring streamChat's error shape: a thrown fetch → retryable
+// NetworkError, a non-2xx / unsuccessful envelope → APIError. Never throws.
+async function apiFetch<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<{ data?: T; error?: AgentError }> {
+  let res: Response;
+  try {
+    res = await fetch(`${AGENT_URL}${path}`, init);
+  } catch (err) {
+    return { error: networkError(err) };
+  }
+  const payload = await res.json().catch(() => null);
+  if (!res.ok || !payload?.success) {
+    return {
+      error: {
+        name: "APIError",
+        message: payload?.error?.message ?? `HTTP ${res.status}`,
+        statusCode: res.status,
+        isRetryable: res.status >= 500,
+      },
+    };
+  }
+  return { data: payload.data as T };
+}
+
+export interface SessionPage {
+  items: SessionSummary[];
+  nextOffset: number | null;
+}
+
+export function listSessions(offset = 0, limit = 20) {
+  return apiFetch<SessionPage>(`/sessions?limit=${limit}&offset=${offset}`);
+}
+
+export function renameSession(id: string, title: string) {
+  return apiFetch<{ id: string; title: string }>(`/sessions/${id}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ title }),
+  });
+}
+
+export function getSessionMessages(id: string) {
+  return apiFetch<StoredMessage[]>(`/sessions/${id}/messages`);
+}
+
+export function deleteSession(id: string) {
+  return apiFetch<{ deleted: boolean }>(`/sessions/${id}`, { method: "DELETE" });
+}
+
 export async function streamChat(
   body: { message: string; sessionID?: string },
   onEvent: (event: StreamEvent) => void,

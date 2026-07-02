@@ -22,6 +22,39 @@ app.onError((err, c) =>
 
 app.get("/health", (c) => c.json(ok({ ok: true })));
 
+app.get("/sessions", (c) => {
+  const limit = Math.min(Math.max(Number(c.req.query("limit")) || 20, 1), 100);
+  const offset = Math.max(Number(c.req.query("offset")) || 0, 0);
+  const items = store.listSessions({ limit, offset });
+  // Full page ⇒ there may be more; short page ⇒ end of the list.
+  const nextOffset = items.length === limit ? offset + limit : null;
+  return c.json(ok({ items, nextOffset }));
+});
+
+app.get("/sessions/:id/messages", (c) => {
+  const id = c.req.param("id");
+  if (!store.getSession(id)) return c.json(fail("session not found"), 404);
+  return c.json(ok(store.messages(id)));
+});
+
+const RenameRequest = z.object({ title: z.string().trim().min(1).max(200) });
+
+app.patch("/sessions/:id", async (c) => {
+  const id = c.req.param("id");
+  if (!store.getSession(id)) return c.json(fail("session not found"), 404);
+  const parsed = RenameRequest.safeParse(await c.req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return c.json(fail(parsed.error.issues[0]?.message ?? "invalid request"), 422);
+  }
+  store.renameSession(id, parsed.data.title);
+  return c.json(ok({ id, title: parsed.data.title }));
+});
+
+app.delete("/sessions/:id", (c) => {
+  store.deleteSession(c.req.param("id"));
+  return c.json(ok({ deleted: true }));
+});
+
 app.post("/chat", async (c) => {
   const parsed = ChatRequest.safeParse(await c.req.json().catch(() => ({})));
   if (!parsed.success) {
@@ -29,9 +62,11 @@ app.post("/chat", async (c) => {
   }
   const { message, sessionID } = parsed.data;
 
+  // Honor a client-supplied id (so the UI can route to /c/<id> immediately);
+  // create the row with that id the first time we see it.
   const session =
     (sessionID ? store.getSession(sessionID) : undefined) ??
-    store.createSession({});
+    store.createSession({ id: sessionID });
 
   store.append({
     id: crypto.randomUUID(),

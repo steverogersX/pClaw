@@ -1,120 +1,73 @@
-export type ChatSummary = {
+export type TimelineKind = "screen" | "audio" | "window";
+
+export type TimelineEntry = {
   id: string;
+  /** minutes since midnight — lets the view sort/label dynamically */
+  at: number;
+  kind: TimelineKind;
   title: string;
-  preview: string;
+  detail: string;
+  app: string;
 };
 
-export type ChatGroup = {
-  label: string;
-  chats: ChatSummary[];
-};
+const t = (h: number, m: number) => h * 60 + m;
 
-export type MemorySource = {
-  kind: "screen" | "audio" | "window";
-  label: string;
-  meta: string;
-};
-
-export type ChatMessage = {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  time: string;
-  sources?: MemorySource[];
-};
-
-export const CHAT_HISTORY: ChatGroup[] = [
+// Mock capture feed for "today". Rendered dynamically and sorted by time.
+export const TODAY_TIMELINE: TimelineEntry[] = [
   {
-    label: "Today",
-    chats: [
-      {
-        id: "1",
-        title: "Where did I see the pricing table?",
-        preview: "You viewed it in Chrome around 2pm…",
-      },
-      {
-        id: "2",
-        title: "Summary of standup call",
-        preview: "The team discussed the auth migration…",
-      },
-    ],
+    id: "t1",
+    at: t(9, 14),
+    kind: "screen",
+    title: "Reviewed the Q3 roadmap",
+    detail: "Scanned the product roadmap and left two comments.",
+    app: "Notion",
   },
   {
-    label: "Yesterday",
-    chats: [
-      {
-        id: "3",
-        title: "Figma feedback from Maya",
-        preview: "She mentioned spacing on the hero…",
-      },
-      {
-        id: "4",
-        title: "That error in the terminal",
-        preview: "EADDRINUSE on port 3030…",
-      },
-    ],
+    id: "t2",
+    at: t(10, 4),
+    kind: "audio",
+    title: "Standup call",
+    detail: "Team discussed the auth migration and pricing alignment.",
+    app: "Zoom",
   },
   {
-    label: "Previous 7 days",
-    chats: [
-      {
-        id: "5",
-        title: "Links shared in Slack",
-        preview: "Three articles about local-first apps…",
-      },
-      {
-        id: "6",
-        title: "Recall the demo script",
-        preview: "Open with the onboarding flow…",
-      },
-      {
-        id: "7",
-        title: "What did the client ask for?",
-        preview: "Export to CSV and a dark theme…",
-      },
-    ],
-  },
-];
-
-export const SAMPLE_THREAD: ChatMessage[] = [
-  {
-    id: "m1",
-    role: "user",
-    content: "What was that pricing table I looked at this afternoon?",
-    time: "2:46 PM",
+    id: "t3",
+    at: t(11, 22),
+    kind: "window",
+    title: "Figma feedback from Maya",
+    detail: "She flagged the spacing on the hero section.",
+    app: "Figma",
   },
   {
-    id: "m2",
-    role: "assistant",
-    content:
-      "You opened a pricing page in Chrome at around 2:11 PM. It showed three tiers — Starter, Pro, and Scale — with Pro highlighted at $29/mo. There was also a note about annual billing saving two months.",
-    time: "2:46 PM",
-    sources: [
-      { kind: "screen", label: "Chrome — Pricing", meta: "2:11 PM · OCR" },
-      { kind: "window", label: "stripe.com/pricing", meta: "viewed 4 min" },
-    ],
+    id: "t4",
+    at: t(13, 15),
+    kind: "screen",
+    title: "Hit a terminal error",
+    detail: "EADDRINUSE on port 3030 while starting the dev server.",
+    app: "VS Code",
   },
   {
-    id: "m3",
-    role: "user",
-    content: "Did anyone mention it on the standup call?",
-    time: "2:47 PM",
+    id: "t5",
+    at: t(14, 11),
+    kind: "screen",
+    title: "Looked at a pricing table",
+    detail: "Three tiers — Starter, Pro, Scale — Pro highlighted at $29/mo.",
+    app: "Chrome",
   },
   {
-    id: "m4",
-    role: "assistant",
-    content:
-      "Yes — during the 10:00 AM standup, Maya brought up aligning our own pricing with that structure. She suggested matching the Pro tier and revisiting it after the launch.",
-    time: "2:47 PM",
-    sources: [
-      { kind: "audio", label: "Standup call", meta: "10:04 AM · transcript" },
-    ],
+    id: "t6",
+    at: t(15, 40),
+    kind: "audio",
+    title: "Client call",
+    detail: "They asked for CSV export and a dark theme before launch.",
+    app: "Google Meet",
   },
-];
-
-export const SUGGESTIONS = [
-  "Summarize what I worked on today",
-  "Find the link Maya shared yesterday",
-  "What did I say in my last meeting?",
-  "Recall the error from this morning",
+  {
+    id: "t7",
+    at: t(16, 30),
+    kind: "window",
+    title: "Links shared in Slack",
+    detail: "Three articles about local-first app architecture.",
+    app: "Slack",
+  },
 ];
