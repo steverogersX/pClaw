@@ -7,7 +7,8 @@
     "dev": "vite",
     "dev:agent": "cd agent && bun run src/index.ts",
     "dev:cognee": "cd cognee-bridge && .venv\\Scripts\\python.exe -m bridge serve",
-    "dev:all": "concurrently -n web,agent,cognee -c cyan,green,magenta \"npm:dev\" \"npm:dev:agent\" \"npm:dev:cognee\"",
+    "dev:screenpipe": "npx -y screenpipe@latest record --disable-audio",
+    "dev:all": "concurrently -n web,agent,screenpipe -c cyan,green,yellow \"npm:dev\" \"npm:dev:agent\" \"npm:dev:screenpipe\"",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri"

@@ -118,3 +118,99 @@ export function deleteAllData() {
     }),
   });
 }
+
+// --- timeline (grouped capture feed) -------------------------------------
+
+export type TimelineKind = "screen" | "audio" | "window";
+
+export interface TimelineSession {
+  id: string;
+  kind: TimelineKind;
+  app: string;
+  window?: string;
+  startAt: string; // ISO
+  endAt: string; // ISO
+  count: number; // number of captures folded into this session
+  snippet: string; // representative OCR/transcript text
+  frameId?: number;
+}
+
+// Consecutive captures from the same app within this gap collapse into one
+// session, so the timeline shows "activities", not raw per-second frames.
+const SESSION_GAP_MS = 5 * 60 * 1000;
+
+function clean(text: unknown): string {
+  return typeof text === "string" ? text.replace(/\s+/g, " ").trim() : "";
+}
+
+function normalize(item: any) {
+  const c = item?.content ?? {};
+  const at = c.timestamp ? new Date(c.timestamp).getTime() : NaN;
+  if (Number.isNaN(at)) return null;
+  if (item.type === "Audio") {
+    const text = clean(c.transcription);
+    if (!text) return null;
+    return { kind: "audio" as const, app: "Audio", window: undefined, text, at, frameId: undefined };
+  }
+  return {
+    kind: (item.type === "UI" ? "window" : "screen") as TimelineKind,
+    app: clean(c.app_name) || "Unknown app",
+    window: clean(c.window_name) || undefined,
+    text: clean(c.text),
+    at,
+    frameId: typeof c.frame_id === "number" ? c.frame_id : undefined,
+  };
+}
+
+/** Fetch a day's captures from screenpipe and fold them into app sessions. */
+export async function fetchTimeline(opts?: {
+  start?: Date;
+  end?: Date;
+  limit?: number;
+}): Promise<TimelineSession[]> {
+  const end = opts?.end ?? new Date();
+  const start =
+    opts?.start ?? new Date(end.getFullYear(), end.getMonth(), end.getDate());
+  const params = new URLSearchParams({
+    content_type: "all",
+    start_time: start.toISOString(),
+    end_time: end.toISOString(),
+    limit: String(opts?.limit ?? 500),
+  });
+  const res = await apiFetch<{ data?: any[] }>(`/search?${params}`);
+  const norm = (res.data ?? [])
+    .map(normalize)
+    .filter((n): n is NonNullable<typeof n> => n !== null)
+    .sort((a, b) => a.at - b.at);
+
+  const sessions: TimelineSession[] = [];
+  for (const n of norm) {
+    const last = sessions[sessions.length - 1];
+    if (
+      last &&
+      last.kind === n.kind &&
+      last.app === n.app &&
+      n.at - new Date(last.endAt).getTime() < SESSION_GAP_MS
+    ) {
+      last.endAt = new Date(n.at).toISOString();
+      last.count += 1;
+      if (!last.snippet && n.text) last.snippet = n.text;
+      if (!last.window && n.window) last.window = n.window;
+      if (last.frameId === undefined && n.frameId !== undefined)
+        last.frameId = n.frameId;
+    } else {
+      sessions.push({
+        id: `${n.kind}-${n.at}`,
+        kind: n.kind,
+        app: n.app,
+        window: n.window,
+        startAt: new Date(n.at).toISOString(),
+        endAt: new Date(n.at).toISOString(),
+        count: 1,
+        snippet: n.text,
+        frameId: n.frameId,
+      });
+    }
+  }
+  return sessions.reverse(); // most recent first
+}
