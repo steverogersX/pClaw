@@ -1,6 +1,11 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Let Tailwind v4 detect the utility classes emitted by Streamdown + its plugins */
+@source "../node_modules/streamdown/dist/*.js";
+@source "../node_modules/@streamdown/code/dist/*.js";
+@source "../node_modules/@streamdown/math/dist/*.js";
+
 @custom-variant dark (&:is(.dark *));
 
 /* ---- pClaw theme: Notion-style warm neutrals, restrained blue accent ---- */

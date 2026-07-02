@@ -39,10 +39,14 @@ export default function ChatConversation() {
         </DropdownMenu>
       }
     >
-      <ScrollArea className="flex-1">
+      <ScrollArea className="min-h-0 flex-1">
         <ChatThread />
       </ScrollArea>
-      <ChatComposer onSend={send} busy={status === "streaming"} />
+      <ChatComposer
+        onSend={send}
+        busy={status === "streaming"}
+        className="shrink-0"
+      />
     </ChatLayout>
   );
 }

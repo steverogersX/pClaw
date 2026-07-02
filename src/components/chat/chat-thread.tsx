@@ -1,6 +1,7 @@
 import { AlertTriangle, Check, Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useChatContext } from "@/components/chat/chat-provider";
+import { Markdown } from "@/components/chat/markdown";
 import type { ToolCall, UIMessage } from "@/hooks/use-chat";
 import type { AgentError, Attachment } from "@/lib/agent";
 import { cn } from "@/lib/utils";
@@ -51,9 +52,7 @@ function AssistantMessage({
       )}
 
       {message.text && (
-        <p className="whitespace-pre-wrap text-[15px] leading-7 text-foreground">
-          {message.text}
-        </p>
+        <Markdown streaming={message.streaming}>{message.text}</Markdown>
       )}
 
       {empty && message.streaming && <Thinking />}

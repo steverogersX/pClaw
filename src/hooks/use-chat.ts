@@ -50,8 +50,20 @@ function reduce(m: UIMessage, e: StreamEvent): UIMessage {
   }
 }
 
+const __SEED: UIMessage[] = Array.from({ length: 14 }, (_, i) => ({
+  id: `seed-${i}`,
+  role: i % 2 === 0 ? "user" : "assistant",
+  text:
+    i % 2 === 0
+      ? `This is a seeded user message number ${i} to force the thread to overflow so we can verify scrolling.`
+      : `And this is a longer assistant reply ${i}. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.`,
+  tools: [],
+  attachments: [],
+  streaming: false,
+}));
+
 export function useChat() {
-  const [messages, setMessages] = useState<UIMessage[]>([]);
+  const [messages, setMessages] = useState<UIMessage[]>(__SEED);
   const [status, setStatus] = useState<"idle" | "streaming">("idle");
   const sessionRef = useRef<string | undefined>(undefined);
   const lastUserRef = useRef<string>("");
