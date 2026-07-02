@@ -1,43 +1,60 @@
 # pClaw
 
-A custom desktop app (Tauri + React + TypeScript) that uses **screenpipe** as an
-invisible capture/storage backend and adds a **cognee** semantic-memory layer on top.
+A private, local-first "memory" desktop app (Tauri + React + TypeScript). It
+uses **screenpipe** as an invisible screen/audio capture backend, a
+TypeScript **agent server** as the chat brain (Gemini, with Mistral fallback),
+and an optional **cognee** sidecar for semantic (graph+vector) memory.
+
+Ask it things like "what was I working on this morning" or "show me that
+pricing page I looked at" — it searches your own local capture history and
+answers with citations back to the exact app/screenshot, Perplexity-style.
 
 ## Architecture
 
 ```
-[ screenpipe backend ]      captures screen + audio, OCR, stores to its own SQLite,
-   (installed separately)   serves a local REST API on http://localhost:3030
-          │  :3030
-          ▼
-[ pClaw  (this app) ]        Tauri desktop UI. Reads/queries only, via @screenpipe/browser.
-          │                  Never captures or stores anything itself.
-          ▼
-[ cognee bridge ]            (./cognee-bridge) optional Python sidecar that polls the
-                             screenpipe API, filters/dedups/summarizes, then cognify()s
-                             into cognee's graph+vector stores for semantic recall.
+[ screenpipe ]        screen/audio capture, OCR, own SQLite, REST API on :3030
+      │ (read-only HTTP)
+      ▼
+[ agent server ]      Bun + Hono, :8770 — owns chat history (SQLite via Drizzle),
+  (./agent)           tools (keyword_search / semantic_recall / get_frame),
+                       LLM orchestration (Gemini primary, Mistral fallback), SSE streaming
+      │
+      ▼
+[ pClaw frontend ]    Tauri + React, chat + timeline + settings UI.
+                       Talks only to the agent server or screenpipe's REST API —
+                       never touches a database directly.
+
+[ cognee bridge ]      optional Python sidecar, :8765 — turns raw screenpipe
+  (./cognee-bridge)    capture into semantic memory for the semantic_recall tool.
+                       Not started by default; see cognee-bridge/README.md.
 ```
 
-We do **not** fork or modify screenpipe. We only consume its SDK/API.
+We never fork or modify screenpipe — only consume its REST API.
 
 ## Prerequisites
 
-- Node 20+, Rust (stable), and WebView2 (preinstalled on Windows 11).
-- The **screenpipe backend must be running** on the same machine:
-  ```powershell
-  npx -y screenpipe@latest record
-  ```
-  Verify: `curl http://localhost:3030/health`
+- Node 20+, [Bun](https://bun.sh), Rust (stable), WebView2 (preinstalled on Windows 11).
+- A Gemini API key (free tier), and optionally a Mistral API key for fallback.
 
-## Run the app (dev)
+## Setup
 
 ```powershell
 npm install
+cd agent && bun install && cd ..
+cp agent/.env.example agent/.env   # then set GEMINI_API_KEY (+ MISTRAL_API_KEY, optional)
+```
+
+## Run (dev)
+
+```powershell
 npm run tauri dev
 ```
 
-The window shows a live screenpipe health badge and a search box that queries your
-captured OCR + audio history through the SDK.
+This runs `dev:all` as Tauri's `beforeDevCommand`, which starts three things
+together: the Vite dev server, the agent server (`:8770`), and screenpipe
+itself (`:3030`, audio disabled). See [CLAUDE.md](./CLAUDE.md) for the
+individual scripts if you want to run pieces separately, and for a full map
+of the architecture, known issues, and conventions used in this codebase.
 
 ## Build a distributable
 
@@ -47,15 +64,17 @@ npm run tauri build
 
 ## Layout
 
-- `src/lib/screenpipe.ts` — thin client over the screenpipe SDK (health + search).
-- `src/App.tsx` — UI (status badge + search).
-- `src-tauri/` — Rust shell (window, bundling). Untouched scaffold so far.
-- `cognee-bridge/` — placeholder for the Python cognee ingestion sidecar.
+- `agent/` — the chat agent server (Bun + Hono + Vercel AI SDK). Owns
+  `agent.db` (sessions/messages, including attachments and citations).
+- `src/` — the React frontend (chat UI, timeline, settings).
+- `src-tauri/` — the Tauri/Rust shell, including native app-icon extraction
+  (`src-tauri/src/icons.rs`) used for citation/source chips.
+- `cognee-bridge/` — optional Python sidecar for semantic memory (see its own
+  README for setup and known limitations).
 
-## Notes / open items
+## More detail
 
-- **CORS:** the SDK fetches `localhost:3030` from the Tauri webview. If the backend
-  rejects the webview origin, route the calls through Rust (`reqwest` + a Tauri
-  command) instead of calling from the frontend.
-- **cognee cost control:** ingest curated/summarized "episodes" (not the raw OCR
-  firehose), and point cognee at a local LLM (Ollama) + local embeddings.
+[CLAUDE.md](./CLAUDE.md) is the maintained knowledge base for this repo —
+architecture, every subsystem (citations, message actions, persistence, app
+icons), and a running list of known issues and deliberate non-goals. Read it
+before assuming something isn't implemented yet.
